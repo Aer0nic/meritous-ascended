@@ -59,6 +59,7 @@ typedef struct {
 	int models;      /* 3D models instead of sprites (enhanced mode only)  */
 	int zoom;        /* game view zoom in percent (- / = / mouse wheel)    */
 	int gem_col;     /* psi crystal colour (GFX_GemColour), 0 = original   */
+	int models_off;  /* M3D_* parts left as sprites while 3D models are on */
 } GfxSettings;
 
 extern GfxSettings gfx_cfg;
@@ -150,6 +151,20 @@ void GFX_Toast(const char *msg);
 int  GFX_ThemeActive();         /* the theme in effect (0 = default)       */
 int  GFX_RaytraceActive();
 int  GFX_ModelsActive();        /* 3D models / walls replace the sprites   */
+/* the parts of the 3D mode, each can be turned off in Options -> 3D models */
+#define M3D_WALLS     1
+#define M3D_PLAYER    2
+#define M3D_MONSTERS  4
+#define M3D_BOSSES    8
+#define M3D_CRYSTALS 16
+#define M3D_OBJECTS  32
+#define M3D_COMPASS  64
+#define M3D_PARTS     7
+#define M3D_ALL     127
+/* 3D on (and not in the classic 4:3 view) and this part shown as a model */
+int  GFX_Model3D(int part);
+/* window (mouse) coordinates -> UI layer coordinates (640x480 in menus) */
+void GFX_MouseToUI(int wx, int wy, int *ux, int *uy);
 int  GFX_AnimActive();          /* extra 2D sprite animation (no 3D)       */
 
 /* Tile map around the view for the 3D walls: tile index per cell and

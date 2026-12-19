@@ -195,6 +195,7 @@ static const char *fs_hf =
 /* shared by the lighting / GI / combine passes */
 #define GLSL_SCENE \
 	"uniform sampler2D uHgt;\n" \
+	"uniform int uFlat;\n" \
 	"uniform vec2 uGridOrigin;\n" \
 	"uniform ivec2 uGridSize;\n" \
 	"uniform sampler2D uHF;\n" \
@@ -323,7 +324,7 @@ static const char *fs_l3d =
 	"  vec3 alb = A.rgb;\n"
 	"  if (mat == 5) { oCol = vec4(alb * 1.5 * uEmisK, 1.0); return; }\n"
 	"  float lightK = 1.0;\n"
-	"  if (mat == 6) { mat = 1; lightK = 0.3; }\n"   /* unexplored: barely lit, no moon */
+	"  if (mat == 6) { mat = 1; lightK = uFlat == 1 ? 0.0 : 0.3; }\n"   /* unexplored: barely lit, no moon */
 	"  vec2 sp = gl_FragCoord.xy / uScale;\n"
 	"  vec3 P = worldAt(sp, C.x);\n"
 	"  vec3 N = normalize(B.xyz * 2.0 - 1.0);\n"
@@ -888,6 +889,9 @@ static int BuildWalls(int sw, int sh)
 	int x, y, need;
 	float *v;
 	float sx = (float)view_sx, sy = (float)view_sy;
+	/* 3D walls off: walls are flat tiles on the floor (their heights still
+	   block light, so they keep casting shadows) */
+	int flat = (gfx_cfg.models_off & M3D_WALLS) != 0;
 	need = (grid_w * grid_h * 5 + 2) * 6 * 10;
 	if (need > wall_cap) {
 		wall_cap = need;
@@ -916,11 +920,13 @@ static int BuildWalls(int sw, int sh)
 			int d;
 			if (h <= 0) continue;
 			if (wx1 < sx - 96 || wx0 > sx + sw + 96 || wy1 < sy - 64 || wy0 > sy + sh + 96) continue;
+			if (flat) h = 0.3f;
 			{
 				float p[4][3] = { {wx0, wy0, h}, {wx1, wy0, h}, {wx1, wy1, h}, {wx0, wy1, h} };
 				float in[4][4] = { {1 + fl * 8, t, 0, 0}, {1 + fl * 8, t, 32, 0}, {1 + fl * 8, t, 32, 32}, {1 + fl * 8, t, 0, 32} };
 				v = WallQuad(v, p, 0, 0, 1, in);
 			}
+			if (flat) continue;
 			for (d = 0; d < 4; d++) {
 				static const int dx[4] = { 1, -1, 0, 0 }, dy[4] = { 0, 0, 1, -1 };
 				int nx = x + dx[d], ny = y + dy[d];
@@ -1108,6 +1114,7 @@ static int Present3D(int sw, int sh, float t)
 	qUniform1f(U(p_l3d, "uTime"), t);
 	qUniform1f(U(p_l3d, "uFrame"), (float)(frame_counter % 64));
 	qUniform1i(U(p_l3d, "uRT"), rt);
+	qUniform1i(U(p_l3d, "uFlat"), (gfx_cfg.models_off & M3D_WALLS) ? 1 : 0);
 	qDrawArrays(GL_TRIANGLES, 0, 3);
 
 	/* --- ray traced indirect light --- */

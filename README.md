@@ -48,7 +48,12 @@ The original game logic, balance and save files are unchanged.
   chests, checkpoints, upgrade pads, save obelisks, pedestals and the compass
   become animated 3D models built from primitives. Everything is lit by the
   same lights, through a deferred renderer with shadows traced through a
-  height field. The models follow the lore:
+  height field. Select 3D models in Options and press Enter (or click it)
+  to choose which parts are 3D: walls, player, monsters, bosses, psi
+  crystals, objects and the compass overlay. Parts turned off are drawn
+  as animated sprites. Flat walls use their original tile art and still
+  cast shadows. Saved as `models_3d_parts` (a bit mask, 127 = all).
+  The models follow the lore:
   * Merit is a hooded psi user riding a glowing psi disc. He sways and banks
     into turns, his legs and arms swing as he moves, and his robe trails
     behind him. He breathes and looks around while idle, and raises his staff
@@ -132,7 +137,8 @@ The original game logic, balance and save files are unchanged.
   show the key you've bound ("Press E to open the storage chest").
 * **Options menu** on the title screen, or press O during play: music volume, sound volume, graphics
   (classic / enhanced), theme, ray tracing, 3D models, crystal colour, effects, widescreen, fullscreen, scanlines, v-sync,
-  controls. Settings are saved to `meritous.cfg`.
+  controls. The mouse works in it too: point at a row and click. Settings
+  are saved to `meritous.cfg`.
 
 ## Hotkeys (any time)
 

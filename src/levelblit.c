@@ -512,6 +512,107 @@ void ControlsScreen(SDL_Surface *bg)
 	ClearInput();
 }
 
+/* Mouse in a menu: hovering a row selects it, a left click activates it.
+   Rows are row_h tall from y0, x in [x0, x1). Returns 1 on a click. */
+static int MenuMouse(SDL_Event *ev, int x0, int x1, int y0, int row_h, int n, int *sel, int *mx)
+{
+	int ux, uy, r;
+	if (ev->type == SDL_MOUSEMOTION) GFX_MouseToUI(ev->motion.x, ev->motion.y, &ux, &uy);
+	else if (ev->type == SDL_MOUSEBUTTONDOWN && ev->button.button == SDL_BUTTON_LEFT) GFX_MouseToUI(ev->button.x, ev->button.y, &ux, &uy);
+	else return 0;
+	if (ux < x0 || ux >= x1 || uy < y0) return 0;
+	r = (uy - y0) / row_h;
+	if (r < 0 || r >= n) return 0;
+	*sel = r;
+	if (mx) *mx = ux;
+	return ev->type == SDL_MOUSEBUTTONDOWN;
+}
+
+/* Options -> 3D models: the master switch and which parts are 3D */
+static void ModelsScreen(SDL_Surface *bg)
+{
+	static const char *names[M3D_PARTS] = { "Walls", "Player", "Monsters", "Bosses", "Psi crystals", "Objects", "Compass overlay" };
+	static const char *helps[M3D_PARTS] = {
+		"Off: flat walls, they still cast shadows",
+		"Merit on the psi disc",
+		"The psi shadow creatures",
+		"The three guardians and the final foe",
+		"Crystals dropped by monsters",
+		"Chests, checkpoints, save points, compass...",
+		"Rings and arrows when standing on a compass"
+	};
+	int n = M3D_PARTS + 2;      /* master, parts, back */
+	int sel = 0, done = 0, t = 0, i;
+	int bx = 160, bw = 320, row = 16;
+	int bh = 36 + n * row + 52, by = 184 - 16;
+	char buf[40];
+	SDL_Event ev;
+
+	while (!done) {
+		int act = 0;
+		while (SDL_PollEvent(&ev)) {
+			if (GFX_HandleEvent(&ev)) continue;
+			if (ev.type == SDL_QUIT) done = 1;
+			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
+			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+				switch (ev.key.keysym.sym) {
+					case SDLK_UP: case SDLK_w: sel = (sel + n - 1) % n; break;
+					case SDLK_DOWN: case SDLK_s: sel = (sel + 1) % n; break;
+					case SDLK_LEFT: case SDLK_a: case SDLK_RIGHT: case SDLK_d:
+						if (sel < n - 1) act = 1;
+						break;
+					case SDLK_RETURN: case SDLK_SPACE: act = 1; break;
+					case SDLK_ESCAPE: done = 1; break;
+					default: break;
+				}
+			}
+		}
+		if (act) {
+			if (sel == 0) gfx_cfg.models ^= 1;
+			else if (sel <= M3D_PARTS) gfx_cfg.models_off ^= 1 << (sel - 1);
+			else done = 1;
+			GFX_SaveConfig();
+		}
+
+		SDL_BlitSurface(bg, NULL, screen, NULL);
+		for (i = 0; i < 12; i++)
+			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
+		draw_text(bx + (bw - 9*8)/2, by - 18, "3D MODELS", 255);
+		for (i = 0; i < n; i++) {
+			int y = by + 8 + i * row;
+			int on = 0, grey = 0, col;
+			const char *label;
+			if (i == 0) { label = "3D models"; on = gfx_cfg.models; }
+			else if (i <= M3D_PARTS) {
+				label = names[i - 1];
+				on = !(gfx_cfg.models_off & (1 << (i - 1)));
+				grey = !gfx_cfg.models;
+			} else label = "Back";
+			col = grey ? (i == sel ? 150 : 95) : (i == sel ? 255 : 170);
+			draw_text(bx + 12 + 12 + (i > 0 && i <= M3D_PARTS) * 16, y, (char *)label, col);
+			if (i <= M3D_PARTS) {
+				sprintf(buf, "%s", on ? "<   On   >" : "<  Off   >");
+				draw_text(bx + bw - 24 - strlen(buf)*8, y, buf, col);
+			}
+			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+		}
+		{
+			const char *h;
+			if (sel == 0) h = "Master switch (also F8)";
+			else if (sel <= M3D_PARTS) h = gfx_cfg.models ? helps[sel - 1] : "Turn on 3D models to see these";
+			else h = "";
+			draw_text(bx + (bw - strlen(h)*8)/2, by + 8 + n * row + 14, (char *)h, 160);
+			draw_text(bx + (bw - 35*8)/2, by + bh - 54, "Parts left off are drawn as sprites", 110);
+		}
+		FX_TitleUpdate();
+		FX_SubmitTitle();
+		VideoUpdate();
+		EndCycle(20);
+		t++;
+	}
+	ClearInput();
+}
+
 void OptionsScreen(SDL_Surface *bg)
 {
 	int sel = 0, done = 0, t = 0;
@@ -535,7 +636,7 @@ void OptionsScreen(SDL_Surface *bg)
 		"",
 		"",
 		"Ray traced bounce light and reflections",
-		"3D models instead of sprites (walls too)",
+		"Enter: choose which things are 3D",
 		"Make psi crystals easier to spot"
 	};
 	static const int order[14] = { 0, 1, 2, 10, 11, 12, 13, 3, 4, 5, 6, 7, 8, 9 };
@@ -585,6 +686,18 @@ void OptionsScreen(SDL_Surface *bg)
 				}
 				continue;
 			}
+			if (!ui_big) {
+				int mx = 0;
+				if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n_items, &sel, &mx)) {
+					if (ids[sel] <= 1 && mx >= bar_x - 8) {
+						set_vol = mx < bar_x ? 0 : (mx - bar_x) / 8;
+						if (set_vol > 10) set_vol = 10;
+					} else if (ids[sel] == 10 || ids[sel] == 13) {
+						/* click the left half of a choice to go back */
+						if (mx < bar_x + bar_w / 2) left = 1; else right = 1;
+					} else activate = 1;
+				}
+			}
 			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
 				switch (ev.key.keysym.sym) {
 					case SDLK_UP: case SDLK_w: sel = (sel + n_items - 1) % n_items; break;
@@ -620,7 +733,11 @@ void OptionsScreen(SDL_Surface *bg)
 					else gfx_cfg.theme = (gfx_cfg.theme + 1) % THEME_COUNT;
 					break;
 				case 11: if (gfx_cfg.enhanced) gfx_cfg.raytrace ^= 1; break;
-				case 12: if (gfx_cfg.enhanced) gfx_cfg.models ^= 1; break;
+				case 12:
+					if (!gfx_cfg.enhanced) break;
+					if (activate) { ClearInput(); ModelsScreen(bg); }
+					else gfx_cfg.models ^= 1;
+					break;
 				case 13:
 					if (left) gfx_cfg.gem_col = (gfx_cfg.gem_col + GEM_COLOURS - 1) % GEM_COLOURS;
 					else gfx_cfg.gem_col = (gfx_cfg.gem_col + 1) % GEM_COLOURS;
@@ -682,6 +799,13 @@ void OptionsScreen(SDL_Surface *bg)
 				else if (id == 2) sprintf(buf, "%s", val ? "< Enhanced >" : "< Classic  >");
 				else if (id == 10) sprintf(buf, "< %s >", themes[val].name);
 				else if (id == 13) sprintf(buf, "< %s >", gem_col_names[val]);
+				else if (id == 12) {
+					int k, c = 0;
+					for (k = 0; k < M3D_PARTS; k++) c += !(gfx_cfg.models_off & (1 << k));
+					if (!val) sprintf(buf, "Off ...");
+					else if (c == M3D_PARTS) sprintf(buf, "All ...");
+					else sprintf(buf, "%d of %d ...", c, M3D_PARTS);
+				}
 				else sprintf(buf, "%s", val ? "<   On   >" : "<  Off   >");
 				if (id == 2 && !gfx_has_gl) sprintf(buf, "Classic (no GL)");
 				draw_text_s(bx + bw - 24 - strlen(buf)*8*ts, y, buf, i == sel ? 255 : 170, ts);
@@ -2088,7 +2212,7 @@ void GetPlayerSpritePixels(Uint8 *out)
 void DrawPlayerGame(int x, int y, int pl_dir, int pl_frm)
 {
 	LoadPlayerSprite();
-	if (!GFX_IsClassic43() && GFX_ModelsActive()) {
+	if (GFX_Model3D(M3D_PLAYER)) {
 		float charge = (magic_circuit > 0 && circuit_size > 0) ? (float)magic_circuit / circuit_size : 0.0f;
 		MDL_Player(player_x, player_y, pl_dir, charge);
 		return;
@@ -3064,7 +3188,7 @@ void CompassPoint()
 	// Did we find at least one thing to point to? If not, abort
 	if (!CompassTargets(&pdir_1t, &pdir_1, &pdir_2t, &pdir_2))
 		return;
-	if (GFX_ModelsActive() && !GFX_IsClassic43()) {
+	if (GFX_Model3D(M3D_COMPASS)) {
 		/* 3D: glowing models above the walls */
 		MDL_Compass(rplx, rply, pdir_1t, pdir_1, pdir_2t, pdir_2);
 		return;

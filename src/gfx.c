@@ -1024,6 +1024,35 @@ static void AllocLayers(int w)
 	if (was_float) screen = s_float;
 }
 
+static void DrawableSize(int *w, int *h);
+
+/* where the UI layer sits in the drawable, for mapping the mouse */
+static int mv_x = 0, mv_y = 0, mv_w = 640, mv_h = 480, mv_uw = 640;
+static void SetMouseView(int vx, int vy, int vw, int vh, int uw)
+{
+	mv_x = vx; mv_y = vy; mv_w = vw > 0 ? vw : 1; mv_h = vh > 0 ? vh : 1; mv_uw = uw;
+}
+
+void GFX_MouseToUI(int wx, int wy, int *ux, int *uy)
+{
+	int ww = 1, wh = 1, dw, dh;
+	SDL_GetWindowSize(win, &ww, &wh);
+	DrawableSize(&dw, &dh);
+	if (ww < 1) ww = 1;
+	if (wh < 1) wh = 1;
+	*ux = (int)(((float)wx * dw / ww - mv_x) * mv_uw / mv_w);
+	*uy = (int)(((float)wy * dh / wh - mv_y) * SCREEN_H / mv_h);
+}
+
+static void UIToMouse(int ux, int uy, int *wx, int *wy)
+{
+	int ww = 1, wh = 1, dw, dh;
+	SDL_GetWindowSize(win, &ww, &wh);
+	DrawableSize(&dw, &dh);
+	*wx = (int)(((float)ux * mv_w / mv_uw + mv_x) * ww / dw + 0.5f);
+	*wy = (int)(((float)uy * mv_h / SCREEN_H + mv_y) * wh / dh + 0.5f);
+}
+
 static void DrawableSize(int *w, int *h)
 {
 	if (gfx_has_gl) {
@@ -1309,9 +1338,16 @@ int GFX_ModelsActive()
 	return gfx_has_gl && gfx_cfg.enhanced && gfx_cfg.models;
 }
 
+int GFX_Model3D(int part)
+{
+	return GFX_ModelsActive() && !classic43 && !(gfx_cfg.models_off & part);
+}
+
+/* the extra sprite animation; with 3D on it is used by the parts left as
+   sprites (callers check GFX_Model3D first) */
 int GFX_AnimActive()
 {
-	return gfx_has_gl && gfx_cfg.enhanced && !gfx_cfg.models;
+	return gfx_has_gl && gfx_cfg.enhanced;
 }
 
 void GFX_ClearLights()
@@ -1446,6 +1482,7 @@ void GFX_LoadConfig()
 		else if (!strcmp(key, "raytracing")) gfx_cfg.raytrace = val;
 		else if (!strcmp(key, "models_3d")) gfx_cfg.models = val;
 		else if (!strcmp(key, "zoom")) gfx_cfg.zoom = val;
+		else if (!strcmp(key, "models_3d_parts")) gfx_cfg.models_off = ~val & M3D_ALL;
 		else if (!strcmp(key, "crystal_colour")) gfx_cfg.gem_col = (val >= 0 && val < GEM_COLOURS) ? val : 0;
 	}
 	if (gfx_cfg.theme < 0 || gfx_cfg.theme >= THEME_COUNT) gfx_cfg.theme = 0;
@@ -1473,6 +1510,7 @@ void GFX_SaveConfig()
 	fprintf(f, "models_3d = %d\n", gfx_cfg.models);
 	fprintf(f, "zoom = %d\n", gfx_cfg.zoom > 0 ? gfx_cfg.zoom : 100);
 	fprintf(f, "crystal_colour = %d\n", gfx_cfg.gem_col);
+	fprintf(f, "models_3d_parts = %d\n", ~gfx_cfg.models_off & M3D_ALL);
 	Input_WriteCfg(f);
 	fclose(f);
 }
@@ -2312,6 +2350,7 @@ static void PresentGL_()
 		TouchWidget tw[TOUCH_MAX_WIDGETS];
 		int ntw;
 		Touch_SetView(vx, vy, vw, vh, uw, SCREEN_H);
+		SetMouseView(vx, vy, vw, vh, uw);
 		ntw = Touch_Frame(tw, dw, dh);
 		DrawTouchGL(tw, ntw, dw, dh);
 	}
@@ -2450,6 +2489,7 @@ static void PresentBasic()
 		SDL_GetRendererOutputSize(ren, &ow, &oh);
 		ViewportRect(ow, oh, sw, &vx, &vy, &vw, &vh);
 		Touch_SetView(vx, vy, vw, vh, sw, SCREEN_H);
+		SetMouseView(vx, vy, vw, vh, sw);
 		n = Touch_Frame(tw, ow, oh);
 		if (n > 0) {
 			SDL_RenderSetLogicalSize(ren, 0, 0);
@@ -2480,6 +2520,25 @@ void GFX_Present()
 				exit(0);
 			}
 			memset(&ev, 0, sizeof(ev));
+			if (!strcmp(script[i].what, "click") || !strcmp(script[i].what, "hover")) {
+				/* frame:click:X*1000+Y, in UI (640x480 menu) coordinates */
+				int wx, wy, k = !strcmp(script[i].what, "click");
+				UIToMouse(script[i].arg / 1000, script[i].arg % 1000, &wx, &wy);
+				ev.type = SDL_MOUSEMOTION;
+				ev.motion.x = wx; ev.motion.y = wy;
+				ev.motion.windowID = SDL_GetWindowID(win);
+				SDL_PushEvent(&ev);
+				if (k) {
+					memset(&ev, 0, sizeof(ev));
+					ev.type = SDL_MOUSEBUTTONDOWN;
+					ev.button.button = SDL_BUTTON_LEFT;
+					ev.button.state = SDL_PRESSED;
+					ev.button.x = wx; ev.button.y = wy;
+					ev.button.windowID = SDL_GetWindowID(win);
+					SDL_PushEvent(&ev);
+				}
+				continue;
+			}
 			ev.type = script[i].arg ? SDL_KEYDOWN : SDL_KEYUP;
 			ev.key.state = script[i].arg ? SDL_PRESSED : SDL_RELEASED;
 			ev.key.keysym.sym = SDL_GetKeyFromName(script[i].what);

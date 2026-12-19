@@ -921,7 +921,7 @@ void FX_SubmitWorld()
 	/* glowing special tiles: checkpoints, chests, upgrade pads, ... (and
 	   their 3D props); dim lamps along the walls in some themes */
 	{
-		int models = GFX_ModelsActive();
+		int models = GFX_Model3D(M3D_OBJECTS);
 		int wall_lights = 0;
 		for (y = 1; y < gh - 1; y++) {
 			for (x = 1; x < gw - 1; x++) {

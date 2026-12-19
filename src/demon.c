@@ -1778,7 +1778,7 @@ void DrawEnemy(struct enemy *e, SDL_Surface *scr)
 	
 	if (e->teleport_v < 8) {
 		int fsz = e->image->h / e->lives;
-		int models = GFX_ModelsActive() && !GFX_IsClassic43();
+		int models = GFX_Model3D(M3D_MONSTERS);
 		if (e->dying == 0) FX_NoteEnemy(e->x, e->y, fsz, e->enemy_type);
 	
 		if (models) {
@@ -2090,7 +2090,7 @@ void DrawGem(struct diamond *g)
 		hp_icon[1] = 0;
 	}
 
-	if (GFX_ModelsActive() && !GFX_IsClassic43()) {
+	if (GFX_Model3D(M3D_CRYSTALS)) {
 		MDL_Gem(g, g->x, g->y, g->value);
 		g->t++;
 		return;

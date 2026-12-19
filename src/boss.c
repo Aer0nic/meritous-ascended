@@ -687,7 +687,7 @@ void DrawBoss()
 	static int t = 0;
 	t++;
 	
-	int models = GFX_ModelsActive() && !GFX_IsClassic43();
+	int models = GFX_Model3D(M3D_BOSSES);
 	flash_coeff = (boss_flash > 0)&&((boss_flash/3) % 2) ? 255 : 0;
 	if (boss_flash > 0) boss_flash--;
 	switch (current_boss) {
