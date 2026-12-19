@@ -1,0 +1,76 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The game data (../../dat) is packed into the APK's assets together with a
+// manifest; on first launch (or after an update) the game unpacks it into
+// its private storage, where the C code reads it with plain fopen().
+def gameAssets = layout.buildDirectory.dir('generated/gameassets')
+
+def prepareGameAssets = tasks.register('prepareGameAssets') {
+    def src = rootProject.file('../dat')
+    inputs.dir(src)
+    outputs.dir(gameAssets)
+    doLast {
+        def out = gameAssets.get().asFile
+        project.delete(out)
+        def datOut = new File(out, 'dat')
+        datOut.mkdirs()
+        def lines = []
+        src.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def rel = 'dat/' + src.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+            def dst = new File(out, rel)
+            dst.parentFile.mkdirs()
+            dst.bytes = f.bytes
+            lines << java.security.MessageDigest.getInstance('MD5').digest(f.bytes).encodeHex().toString() + ' ' + rel
+        }
+        lines.sort()
+        new File(datOut, 'manifest.txt').text = lines.join('\n') + '\n'
+    }
+}
+
+android {
+    namespace 'meritous.modern'
+    compileSdk 36
+    ndkVersion '30.0.16248370'
+
+    defaultConfig {
+        applicationId 'meritous.modern'
+        minSdk 21
+        targetSdk 36
+        versionCode 1
+        versionName '1.2-modern'
+        externalNativeBuild {
+            ndkBuild {
+                arguments 'APP_PLATFORM=android-21', '-j8'
+                abiFilters 'arm64-v8a', 'x86_64'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+    externalNativeBuild {
+        ndkBuild {
+            path 'jni/Android.mk'
+        }
+    }
+    sourceSets {
+        main {
+            assets.srcDirs += [gameAssets.get().asFile]
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+    lint {
+        abortOnError false
+    }
+}
+
+tasks.named('preBuild') { dependsOn prepareGameAssets }

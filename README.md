@@ -1,0 +1,241 @@
+# Meritous Ascended
+
+Meritous Ascended is a modernised edition of Lancer-X/ASCEAI's Meritous v1.2
+(GPLv3), ported to SDL2 and given a modern presentation layer, plus a randomizer mode and rebindable controls.
+The original game logic, balance and save files are unchanged.
+
+## What's new
+
+* **SDL2 port.** It builds and runs on current Linux, Windows (MSYS2) and macOS.
+* **Proper widescreen.** The play field widens to match your display (16:9,
+  16:10, up to about 21:9) instead of stretching. You see more of the dungeon,
+  and the HUD stays anchored to the screen edges. Menus and cutscenes keep their
+  original 4:3 layout and are pillarboxed. The window is resizable, and pixels
+  are scaled sharply at any size.
+* **Enhanced graphics** (optional, needs OpenGL 3.3):
+  * dynamic 2D lights: your own light, the psi circuit, its release flash,
+    glowing checkpoints, chests, upgrade pads, bullets and crystals
+  * soft shadows ray-traced against the tile map; wall faces catch light
+    from the side that faces it
+  * bump mapping derived from the original greyscale art
+  * ambient occlusion along walls and drop shadows under characters
+  * HDR bloom, filmic tone mapping, vignette and subtle film grain
+* **Themes** (Options → Theme or F6; enhanced graphics only). Each theme
+  changes the lighting, ambient light and colour grade, and adds its own
+  particles and floor effects:
+  * **Default**: the game's own look.
+  * **Darkness**: the rooms are almost black. Only glowing things give
+    light: psi blasts, bullets, the circuit, crystals, faint auras around the
+    monsters, dim light sources along the walls, and the motes drifting in
+    the air.
+  * **Ley Lines**: the Dome's walls channel psi, and here you can see it
+    flowing through them as glowing veins. Electric sparks crackle in the air.
+  * **Infernal**: lava cracks glow in the floor, embers rise from braziers
+    along the walls, and the air shimmers with heat.
+  * **Glacial**: cold moonlight casts long shadows, the floors are icy and
+    glint, and snow falls.
+  * **Bioluminescent**: a dark cave. Glowing fungus grows where the floor
+    meets the walls, and luminous spores float in the air.
+  * **Noir**: black and white with hard shadows. Only light sources keep
+    their colour, and the monsters glow blood red.
+* **Ray tracing** (Options → Ray tracing or F7; enhanced only). Lights cast
+  more shadow rays, giving softer shadows. Light bounces off walls and floors
+  (one-bounce global illumination with temporal accumulation). In 3D mode,
+  glossy floors also show screen-space reflections.
+* **3D models** (Options → 3D models or F8; enhanced only). The walls are
+  extruded into real 3D blocks with masonry sides, drawn with a slight
+  perspective. The player, every monster type, the bosses, crystals,
+  chests, checkpoints, upgrade pads, save obelisks, pedestals and the compass
+  become animated 3D models built from primitives. Everything is lit by the
+  same lights, through a deferred renderer with shadows traced through a
+  height field. The models follow the lore:
+  * Merit is a hooded psi user riding a glowing psi disc. He sways and banks
+    into turns, his legs and arms swing as he moves, and his robe trails
+    behind him. He breathes and looks around while idle, and raises his staff
+    as the circuit charges, its crystal glowing brighter.
+  * The monsters are shadow creatures made of psi:
+    * goo blobs hop and squash
+    * crawlers scuttle on a tripod gait
+    * walkers stride on two legs, then float as ghosts
+    * gears, tri-arm pyramids and clawed cores spin
+    * spore clouds swirl
+    * tadpoles wiggle their tails
+    * ring watchers turn to track you
+  * Dying monsters shrink and crystallise.
+* **Zoom**: - and = (or the mouse wheel) zoom the game view smoothly
+  from 0.6x out to 2.5x in. Zoomed out you see more of the dungeon; enemy
+  activation still works by room, so gameplay is unchanged. The zoom level
+  is remembered. Works with classic and enhanced graphics (needs OpenGL).
+* **Holographic map** (Tab, enhanced graphics). The map is redrawn on the
+  GPU:
+  * neon room outlines, coloured by depth: teal near the start, through
+    violet, to red and amber deep in the Dome
+  * glowing doorways and orange locked doors
+  * icons for checkpoints, chests, upgrades, save points, crystal devices
+    and pedestals
+  * boss rooms pulse red and artifact rooms are gold
+  * your current room glows, and the player has a radar ping and facing
+    marker
+  * smooth panning and zoom (- / = / wheel)
+  * an overview of everything you've explored, with the current view
+    marked, and a legend
+  * while choosing a teleport target, the destination room flashes
+  Classic graphics keep the original map.
+* **More sprite animation** (enhanced graphics, 2D). The player hovers on his
+  disc, leans into side movement, and his shadow thins as he rises. Monsters
+  move in ways that suit their sprites:
+  * goo hops and squashes
+  * crawlers face where they're going
+  * orbs pulse
+  * walkers bob
+  * gears and tri-arm creatures spin
+  * tadpoles swim nose first
+* **New animations and effects:** particle bursts when enemies are hit and die,
+  bullet impact sparks, crystal pickup sparkles, footstep dust, psi motes being
+  drawn in while you charge, and a screen-distorting shockwave plus a light
+  flash when you release the circuit. Taking damage triggers screen shake and a
+  red pulse. A brief light swell plays as you enter a room, and dust drifts
+  through your light. Using a checkpoint teleporter dissolves your character
+  into glowing pixels that swirl, smear across the map to the destination and
+  rebuild you there. With effects off (F3) it's the original instant jump.
+* **Line of sight through doorways.** You can see enemies and their bullets
+  in explored rooms when there's a clear line through an open doorway, so you
+  see them coming before they reach you. Walls and unexplored rooms still hide
+  them. The "?" markers from the enemy-sensing artifact still show for
+  everything you can't see directly.
+* **Randomizer mode** ("New Game (Randomizer)" on the title screen), adapted
+  from the local item randomizer in
+  [Meritous Gaiden / Meritous-AP](https://github.com/FelicitusNeko/meritous-ap)
+  by FelicitusNeko (KewlioMZX), GPLv3. The three enhancement tiles become the
+  Alpha, Beta and Gamma caches. Each purchase gets you the next item from a
+  shuffled pool instead of a fixed stat upgrade: reflect shield, circuit charge
+  or circuit refill upgrades, any of the 8 artifacts, a PSI key, or crystals.
+  Storage chests and the three PSI key pedestals draw from the same pools, so
+  a PSI key can turn up in a cache or chest, and a pedestal can hold anything.
+  Keys are always placed in the first half of a pool, so the game stays
+  finishable. Cache prices rise with every purchase from that cache. The
+  cursed seal, the Agate Knife and the boss rewards work as in the original.
+  The Archipelago multiworld client is not included. Randomizer games save
+  and load like normal games, and older save files still load.
+* **Rebindable controls**: Options, then Controls. Every action (move, charge,
+  activate, map, pause, help) takes two keys. Arrow keys and Enter always
+  work in menus, and Escape is fixed (quit prompt / back). In-game prompts
+  show the key you've bound ("Press E to open the storage chest").
+* **Options menu** on the title screen, or press O during play: music volume, sound volume, graphics
+  (classic / enhanced), theme, ray tracing, 3D models, effects, widescreen, fullscreen, scanlines, v-sync,
+  controls. Settings are saved to `meritous.cfg`.
+
+## Hotkeys (any time)
+
+| Key               | Action                                   |
+|-------------------|------------------------------------------|
+| F2                | Toggle classic / enhanced graphics       |
+| F3                | Toggle particles, shake and shockwaves   |
+| F4                | Toggle scanline filter                   |
+| F5                | Toggle widescreen / 4:3                  |
+| F6                | Next theme (enhanced only)               |
+| F7                | Toggle ray tracing (enhanced only)       |
+| F8                | Toggle 3D models (enhanced only)         |
+| - / = or wheel    | Zoom the game view out / in (smooth; on the map, zooms the map) |
+| F11 or Alt+Enter  | Toggle fullscreen                        |
+
+Default game controls: arrows or WASD to move, Space to charge, Enter to
+activate, Tab for the map, P to pause, H for help, O for the options menu
+(the game pauses behind it), Esc to quit. All except
+Esc can be changed in Options → Controls.
+
+## Building
+
+You need a C compiler, `pkg-config`, SDL2, SDL2_image, SDL2_mixer and zlib.
+OpenGL is loaded at run time, so there's nothing extra to link.
+
+* Debian/Ubuntu: `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev zlib1g-dev`
+* Fedora: `sudo dnf install gcc make pkgconf SDL2-devel SDL2_image-devel SDL2_mixer-devel zlib-devel`
+* Windows (MSYS2 MinGW64 shell): `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_mixer mingw-w64-x86_64-zlib make`
+* macOS (Homebrew): `brew install sdl2 sdl2_image sdl2_mixer pkg-config`
+
+Then:
+
+    make
+    ./meritous            # run it from this folder (it loads dat/ relative to it)
+    ./meritous fullscreen
+
+If OpenGL 3.3 isn't available, the game falls back to a plain SDL renderer
+with the classic look. `MERITOUS_NO_GL=1` forces that mode.
+
+## Android
+
+The `android/` folder builds an APK with the same game (randomizer, lighting,
+everything) for phones and tablets.
+Themes, ray tracing and 3D models are PC only for now: the Android options menu
+hides them, and the APK has not been rebuilt or tested with them.
+
+To build:
+
+    cd android
+    ./fetch-deps.sh                      # SDL2, SDL2_image, SDL2_mixer + libxmp sources
+    echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+    ./gradlew assembleDebug              # needs NDK 30 (see app/build.gradle)
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+* Rendering uses OpenGL ES 3.0 (the same shaders, compiled as GLSL ES), so the
+  enhanced lights, shadows and bloom work on phones.
+* Touch controls: a floating stick on the left half of the screen (it appears
+  where your thumb lands), PSI (hold to charge the circuit, release to fire)
+  and USE on the right, and MAP, pause (II) and help (?) buttons. The system
+  Back gesture works as Escape (close the map, quit prompt).
+* Menus are drawn with double size text and can be tapped directly: the
+  title menu, Options (tap a volume bar to set it), Controls, the quit prompt
+  and the pause box. In-game prompts show the touch button names
+  ("Press USE to ...") and use larger text.
+* Game controllers work too (also on the desktop): stick/D-pad move, A uses,
+  X / RB / RT charge, Y map, Start pause, LB help, B / Back escape. Using a
+  keyboard or controller hides the touch controls; touching shows them again.
+* The game data is packed into the APK and unpacked into the app's private
+  storage on first launch; the save file and settings live there too.
+* `MERITOUS_TOUCH=1` shows the touch layout on the desktop, and
+  `MERITOUS_GLES=1` makes the desktop build use OpenGL ES 3.0, to test both.
+
+## Source layout
+
+* `src/gfx.c`, `src/gfx.h`: window, 8-bit layers, OpenGL pipeline and shaders,
+  settings, plus the SDL_Renderer fallback
+* `src/gfxmap.inl`: the holographic map renderer, included by `gfx.c`
+* `src/gfx3d.inl`: the 3D renderer (G-buffer, height-field shadows, ray traced
+  GI and reflections), included by `gfx.c`
+* `src/theme.c`, `src/theme.h`: the theme table
+* `src/models.c`, `src/models.h`: procedural animated 3D models
+* `src/anim.c`, `src/anim.h`: extra 2D sprite animation
+* `src/fx.c`, `src/fx.h`: particles, light gathering, theme weather, shake,
+  shockwaves, teleport animation
+* `src/rando.c`, `src/rando.h`: randomizer mode (adapted from Meritous Gaiden)
+* `src/input.c`, `src/input.h`: key bindings
+* `src/touch.c`, `src/touch.h`: touch controls, tappable menus, game controllers
+* `src/platform.c`, `src/platform.h`: Android start-up (data unpacking, logcat)
+* `android/`: Gradle / ndk-build project for the APK
+* `src/compat.h`: SDL 1.2 → SDL2 shims used by the original code
+* `original_backup/`: the untouched original source and Makefile
+
+## Automated testing
+
+`MERITOUS_SCRIPT` runs the game in a hidden window, injects key events and
+saves screenshots, for checking rendering without touching the desktop:
+
+    MERITOUS_CFG=/tmp/test.cfg MERITOUS_SAVE=/tmp/test.sav MERITOUS_SHOT_DIR=/tmp/shots \
+    MERITOUS_SCRIPT="230:Return:1;232:Return:0;g30:shot;g40:space:1;g80:space:0;g84:shot;g100:quit" ./meritous
+
+Entries are `frame:key:down(1)/up(0)`, `frame:shot` or `frame:quit`. A `g`
+prefix counts frames from the start of gameplay. `MERITOUS_SAVE=/path` uses a
+different save file, so tests never touch `SaveFile.sav`. Other test hooks:
+`MERITOUS_TEST_ROOM=n` (start in a room with at least n enemies),
+`MERITOUS_TEST_PEEK=n` (stand outside the doorway of such a room),
+`MERITOUS_TEST_CHECKPOINTS=1` (start on a teleporter with another checkpoint
+unlocked), `MERITOUS_TEST_CACHE=1` and `MERITOUS_TEST_GEMS=n` (stand on a cache
+with crystals), `MERITOUS_DEBUG_RANDO=1` (print the randomizer pools and
+rewards), `MERITOUS_TEST_SAVEKEY=1` (F9 saves to `MERITOUS_SAVE`),
+`MERITOUS_TEST_EXPLORE=n` (mark the n nearest rooms explored, for the map),
+`MERITOUS_DEBUG_ZOOM=1` (log world layer resizes while zooming),
+`MERITOUS_TEST_DIST=n` (with `MERITOUS_TEST_ROOM`, only rooms at least n
+rooms from the start), `MERITOUS_GALLERY=n` (draw one of every monster type
+next to the player; n picks their form), and `MERITOUS_PROFILE=1` (print the
+average frame time every 120 frames).

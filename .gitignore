@@ -1,0 +1,20 @@
+# build output
+/meritous
+/meritous.exe
+src/*.o
+*.apk
+
+# player data and local settings
+SaveFile.sav
+*.sav
+meritous.cfg
+
+# Android: local SDK path, fetched libraries, Gradle/NDK build output
+android/local.properties
+android/deps/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+*.keystore
+*.jks
