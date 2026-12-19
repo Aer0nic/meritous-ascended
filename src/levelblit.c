@@ -1252,6 +1252,19 @@ int DungeonPlay(char *fname)
 			}
 		}
 	}
+	/* test hook: MERITOUS_TEST_COMPASS=1 starts next to a compass tile
+	   (=2: on it) */
+	if (getenv("MERITOUS_TEST_COMPASS")) {
+		int x, y, on = atoi(getenv("MERITOUS_TEST_COMPASS")) == 2, found = 0;
+		for (y = 0; y < map.h && !found; y++)
+			for (x = 0; x < map.w && !found; x++)
+				if (Get(x, y) == 53) {
+					player_x = x * 32 + 8 + (on ? 0 : 64);
+					player_y = y * 32 + 4;
+					rooms[GetRoom(x, y)].visited = 1;
+					found = 1;
+				}
+	}
 	/* test hook: MERITOUS_TEST_EXPLORE=n marks the n nearest rooms explored */
 	if (getenv("MERITOUS_TEST_EXPLORE")) {
 		int n = atoi(getenv("MERITOUS_TEST_EXPLORE")), r, d;
@@ -2894,7 +2907,9 @@ void ActivateTile(unsigned char tile, int x, int y)
 	}
 }
 
-void CompassPoint()
+/* Where the compass points: the main goal (artifact, boss, place of power
+   or home) and the nearest artifact room. Returns 1 if there is either. */
+int CompassTargets(int *has1, float *d1, int *has2, float *d2)
 {
 	int nearest = 1000000;
 	int n_room = -1;
@@ -3035,9 +3050,25 @@ void CompassPoint()
 		n_room = -1;
 	}
 	
+	*has1 = pdir_1t; *d1 = pdir_1;
+	*has2 = pdir_2t; *d2 = pdir_2;
+	return pdir_1t || pdir_2t;
+}
+
+void CompassPoint()
+{
+	float pdir_1 = 0, pdir_2 = 0;
+	int pdir_1t = 0, pdir_2t = 0, i;
+	int rplx = player_x + PLAYERW/2, rply = player_y + PLAYERH/2;
+
 	// Did we find at least one thing to point to? If not, abort
-	if (!(pdir_1t || pdir_2t))
+	if (!CompassTargets(&pdir_1t, &pdir_1, &pdir_2t, &pdir_2))
 		return;
+	if (GFX_ModelsActive() && !GFX_IsClassic43()) {
+		/* 3D: glowing models above the walls */
+		MDL_Compass(rplx, rply, pdir_1t, pdir_1, pdir_2t, pdir_2);
+		return;
+	}
 	
 	DrawCircleEx(rplx - scroll_x, rply - scroll_y, 200, 190, 255);
 	if (pdir_1t)

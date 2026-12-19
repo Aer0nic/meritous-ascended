@@ -62,6 +62,10 @@ The original game logic, balance and save files are unchanged.
     * tadpoles wiggle their tails
     * ring watchers turn to track you
   * Dying monsters shrink and crystallise.
+  * The compass is a brass gimbal on a plinth whose glowing needle points at
+    your current goal. Standing on it shows the compass overlay as glowing
+    3D rings and beaded arrows floating above the walls, so nothing hides
+    it.
 * **Crystal colour** (Options): psi crystals can be recoloured to make
   them easier to spot: Gold, Emerald, Ruby, Amethyst, Cyan, White or a
   cycling Rainbow. In those colours they glow brightly and light the floor
@@ -239,6 +243,7 @@ unlocked), `MERITOUS_TEST_CACHE=1` and `MERITOUS_TEST_GEMS=n` (stand on a cache
 with crystals), `MERITOUS_DEBUG_RANDO=1` (print the randomizer pools and
 rewards), `MERITOUS_TEST_SAVEKEY=1` (F9 saves to `MERITOUS_SAVE`),
 `MERITOUS_TEST_EXPLORE=n` (mark the n nearest rooms explored, for the map),
+`MERITOUS_TEST_COMPASS=1` (start next to a compass tile; `=2` on it),
 `MERITOUS_DEBUG_ZOOM=1` (log world layer resizes while zooming),
 `MERITOUS_TEST_DIST=n` (with `MERITOUS_TEST_ROOM`, only rooms at least n
 rooms from the start), `MERITOUS_GALLERY=n` (draw one of every monster type

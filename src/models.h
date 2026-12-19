@@ -29,6 +29,10 @@ void MDL_Prop(int tile, int tx, int ty, int fogged);
 
 /* Bosses: a dark body blob, and glowing faces / cores. */
 void MDL_BossBlob(float x, float y, float r, float z);
+/* The compass overlay (standing on a compass tile) as glowing 3D models
+   floating above the walls: a ring around the player and beaded arrows
+   toward the targets (angles in radians, as CompassTargets gives them). */
+void MDL_Compass(float x, float y, int has1, float d1, int has2, float d2);
 void MDL_BossCore(int boss, float x, float y, float r);
 
 #endif

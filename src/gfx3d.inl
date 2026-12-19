@@ -163,6 +163,7 @@ static const char *vs_ginst =
 	"  vN = normalize(inverse(At) * aNrm);\n"
 	"  vW = w; vA = aA; vB = aB;\n"
 	"  if (uHF == 1) {\n"
+	"    if (aB.w > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n"   /* casts no shadow */
 	"    vec2 f = w.xy - uScroll + vec2(" "64.0" ");\n"
 	"    gl_Position = vec4(f / uHFSize * 2.0 - 1.0, 0.5 - w.z / 256.0, 1.0);\n"
 	"  } else gl_Position = proj(w);\n"
@@ -709,6 +710,9 @@ static void BuildMeshes()
 	}
 }
 
+static int part_noshadow = 0;
+void GFX_PartNoShadow(int on) { part_noshadow = on; }
+
 void GFX_PushPart(int prim, const float *m, float palv, float tr, float tg, float tb,
                   float emis, float gloss, float rim)
 {
@@ -717,7 +721,7 @@ void GFX_PushPart(int prim, const float *m, float palv, float tr, float tg, floa
 	d = inst_buf[prim] + n_inst[prim] * INST_F;
 	memcpy(d, m, 12 * sizeof(float));
 	d[12] = tr; d[13] = tg; d[14] = tb; d[15] = palv;
-	d[16] = emis; d[17] = gloss; d[18] = rim; d[19] = 0;
+	d[16] = emis; d[17] = gloss; d[18] = rim; d[19] = part_noshadow ? 1.0f : 0.0f;
 	n_inst[prim]++;
 }
 

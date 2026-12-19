@@ -162,6 +162,8 @@ enum { PRIM_SPHERE = 0, PRIM_BOX, PRIM_CYL, PRIM_CONE, PRIM_TORUS, PRIM_OCTA, PR
 /* m: 3x4 row-major affine transform (unit primitive -> world).
    palv: grey level looked up in the room palette (0..1); tint multiplies it.
    emis: self illumination; gloss: 0..1 specular; rim: aura rim glow. */
+/* 1: parts pushed from now on cast no shadow (overlays such as the compass) */
+void GFX_PartNoShadow(int on);
 void GFX_PushPart(int prim, const float *m, float palv, float tr, float tg, float tb,
                   float emis, float gloss, float rim);
 

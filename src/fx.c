@@ -947,7 +947,8 @@ void FX_SubmitWorld()
 					float pulse = 0.8f + 0.2f * sinf(tick * 0.08f + tx * 1.7f + ty * 0.9f);
 					PalCol(255, &r, &g, &b);
 					k *= pulse * th->tile_k;
-					GFX_AddLightZ(tx * 32 + 16, ty * 32 + 16, 14, rad, r * k, g * k, b * k, 6);
+					/* in 3D the light floats above the tile's model, not inside it */
+					GFX_AddLightZ(tx * 32 + 16, ty * 32 + 16, models ? 34 : 14, rad, r * k, g * k, b * k, 6);
 				}
 				/* wall lamps: on floor tiles next to a wall, picked by a hash
 				   so they stay put; the light sits against the wall face */

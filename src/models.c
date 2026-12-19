@@ -26,6 +26,9 @@
 #include "theme.h"
 #include "models.h"
 
+/* levelblit.c: where the compass points (angles in radians) */
+int CompassTargets(int *has1, float *d1, int *has2, float *d2);
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -749,8 +752,25 @@ void MDL_Prop(int tile, int tx, int ty, int fogged)
 		break;
 	}
 	case 53: {
-		/* compass: a floating needle */
-		Part(PRIM_CONE, XMul(b, XMul(XT(0, 0, 12), XMul(XRz(t * 0.02f), XMul(XRy(1.5708f), XS(1.6f, 1.6f, 7))))), MT(0.95f * g, 1, 0.9f, 0.7f, 0.6f, 0.8f));
+		/* compass: a plinth with a spinning gimbal ring and a floating
+		   needle that points at the current goal */
+		float d1 = 0, d2 = 0, ang;
+		int h1 = 0, h2 = 0;
+		Mat stone = M(0.45f * g, 0.45f), brass = MT(0.75f * g, 1.0f, 0.8f, 0.45f, 0.0f, 0.95f);
+		Mat glow = MT(1.0f, 0.45f, 0.95f, 1.0f, 0.8f, 0.6f);
+		CompassTargets(&h1, &d1, &h2, &d2);
+		ang = h1 ? d1 : (h2 ? d2 : t * 0.03f);
+		Part(PRIM_CYL, XMul(b, XMul(XT(0, 0, 2), XS(9, 9, 2))), stone);
+		Part(PRIM_CYL, XMul(b, XMul(XT(0, 0, 5), XS(4, 4, 3))), stone);
+		Part(PRIM_TORUS, XMul(b, XMul(XT(0, 0, 14), XMul(XRz(t * 0.03f), XMul(XRx(0.5f + 0.3f * sinf(t * 0.04f)), XS(13, 13, 2.0f))))), brass);
+		Part(PRIM_TORUS, XMul(b, XMul(XT(0, 0, 14), XMul(XRz(-t * 0.02f), XMul(XRy(1.2f), XS(11, 11, 1.6f))))), brass);
+		{
+			/* needle: bright tip toward the goal, dark tail */
+			X n = XMul(b, XMul(XT(0, 0, 14 + 0.8f * sinf(t * 0.1f)), XRz(ang)));
+			Part(PRIM_CONE, XMul(n, XMul(XT(1.5f, 0, 0), XMul(XRy(1.5708f), XS(2.4f, 1.2f, 11)))), glow);
+			Part(PRIM_CONE, XMul(n, XMul(XT(-1.5f, 0, 0), XMul(XRy(-1.5708f), XS(2.0f, 1.0f, 7)))), M(0.2f * g, 0.6f));
+			Part(PRIM_SPHERE, XMul(n, XS1(2.0f)), brass);
+		}
 		break;
 	}
 	default: break;
@@ -760,6 +780,60 @@ void MDL_Prop(int tile, int tx, int ty, int fogged)
 /* ------------------------------------------------------------------ */
 /* bosses                                                                 */
 /* ------------------------------------------------------------------ */
+
+/* a thin glowing ring of n tangent segments (the torus primitive scales its
+   tube with its radius, so big thin rings are built from pieces) */
+static void ThinRing(float x, float y, float z, float r, float th, int n, Mat m)
+{
+	int i;
+	float seg = 6.2831853f * r / n * 0.6f;
+	for (i = 0; i < n; i++) {
+		float a = i * 6.2831853f / n;
+		Part(PRIM_BOX, XMul(XT(x + cosf(a) * r, y + sinf(a) * r, z), XMul(XRz(a + 1.5708f), XS(seg, th, th))), m);
+	}
+}
+
+void MDL_Compass(float x, float y, int has1, float d1, int has2, float d2)
+{
+	const float Z = 40.0f;        /* above the walls (30), so nothing hides it */
+	float t = mdl_time;
+	float pulse = 0.85f + 0.15f * sinf(t * 0.15f);
+	Mat ring = MT(1.0f, 0.55f, 0.95f, 1.0f, 0.9f * pulse, 0.3f);
+	Mat ring2 = MT(1.0f, 0.35f, 0.7f, 1.0f, 0.45f, 0.3f);
+	int i, k;
+	GFX_PartNoShadow(1);
+	/* outer ring, a faint double, and the ring around the player */
+	ThinRing(x, y, Z, 195, 1.6f, 120, ring);
+	ThinRing(x, y, Z - 1, 189, 0.9f, 120, ring2);
+	ThinRing(x, y, Z, 25, 1.4f, 24, ring);
+	/* tick marks spinning slowly on the outer ring */
+	for (i = 0; i < 12; i++) {
+		float a = i * 0.5235988f + t * 0.004f;
+		Part(PRIM_BOX, XMul(XT(x + cosf(a) * 201, y + sinf(a) * 201, Z), XMul(XRz(a), XS(5, 1.2f, 1.2f))), ring);
+	}
+	for (k = 0; k < 2; k++) {
+		float d = k == 0 ? d1 : d2, c = cosf(d), s = sinf(d);
+		Mat bead, head;
+		if (k == 0 ? !has1 : !has2) continue;
+		/* main goal: cyan white; nearest artifact room: gold */
+		if (k == 0) { bead = MT(1.0f, 0.5f, 1.0f, 1.0f, 0.8f, 0.4f); head = MT(1.0f, 0.55f, 1.0f, 1.0f, 1.0f * pulse, 0.4f); }
+		else { bead = MT(1.0f, 1.0f, 0.7f, 0.25f, 0.7f, 0.4f); head = MT(1.0f, 1.0f, 0.75f, 0.3f, 0.9f * pulse, 0.4f); }
+		for (i = 0; i < 26; i++) {
+			float r = 32 + i * 7.5f;
+			/* a bright pulse travels outward along the arrow */
+			float wave = 0.5f + 0.5f * sinf(t * 0.25f - i * 0.6f);
+			float sz = 1.8f + 1.4f * wave;
+			Mat m = bead;
+			m.emis *= 0.6f + 0.8f * wave;
+			if (r > 160) break;
+			Part(PRIM_SPHERE, XMul(XT(x + c * r, y + s * r, Z), XS1(sz)), m);
+		}
+		/* arrow head ring and pointer at the rim */
+		ThinRing(x + c * 170, y + s * 170, Z, 25, 1.6f, 28, head);
+		Part(PRIM_CONE, XMul(XT(x + c * 172, y + s * 172, Z), XMul(XRz(d), XMul(XRy(1.5708f), XS(6, 6, 14)))), head);
+	}
+	GFX_PartNoShadow(0);
+}
 
 void MDL_BossBlob(float x, float y, float r, float z)
 {
