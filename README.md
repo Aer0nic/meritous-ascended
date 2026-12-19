@@ -62,6 +62,11 @@ The original game logic, balance and save files are unchanged.
     * tadpoles wiggle their tails
     * ring watchers turn to track you
   * Dying monsters shrink and crystallise.
+* **Crystal colour** (Options): psi crystals can be recoloured to make
+  them easier to spot: Gold, Emerald, Ruby, Amethyst, Cyan, White or a
+  cycling Rainbow. In those colours they glow brightly and light the floor
+  around them in that colour, including as 3D models. "Original" keeps the
+  game's look. Needs OpenGL.
 * **Zoom**: - and = (or the mouse wheel) zoom the game view smoothly
   from 0.6x out to 2.5x in. Zoomed out you see more of the dungeon; enemy
   activation still works by room, so gameplay is unchanged. The zoom level
@@ -122,7 +127,7 @@ The original game logic, balance and save files are unchanged.
   work in menus, and Escape is fixed (quit prompt / back). In-game prompts
   show the key you've bound ("Press E to open the storage chest").
 * **Options menu** on the title screen, or press O during play: music volume, sound volume, graphics
-  (classic / enhanced), theme, ray tracing, 3D models, effects, widescreen, fullscreen, scanlines, v-sync,
+  (classic / enhanced), theme, ray tracing, 3D models, crystal colour, effects, widescreen, fullscreen, scanlines, v-sync,
   controls. Settings are saved to `meritous.cfg`.
 
 ## Hotkeys (any time)

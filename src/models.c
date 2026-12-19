@@ -689,7 +689,11 @@ void MDL_Gem(void *id, float x, float y, int value)
 		Part(PRIM_CONE, XMul(h, XMul(XT(0, 0, -1.5f), XMul(XRx((float)M_PI), XS(4.2f, 4.2f, 3.2f)))), m);
 	} else {
 		float sc = value >= 5 ? 1.0f : (value > 1 ? 0.85f : 0.7f);
-		Part(PRIM_OCTA, XMul(c, XS(3.0f * sc, 3.0f * sc, 4.3f * sc)), MT(0.92f, 0.9f, 0.97f, 1.0f, 0.75f, 0.95f));
+		float gr, gg, gb;
+		if (GFX_GemColour(&gr, &gg, &gb))
+			Part(PRIM_OCTA, XMul(c, XS(4.0f * sc, 4.0f * sc, 5.6f * sc)), MT(0.85f, gr, gg, gb, 0.55f, 0.95f));
+		else
+			Part(PRIM_OCTA, XMul(c, XS(3.0f * sc, 3.0f * sc, 4.3f * sc)), MT(0.92f, 0.9f, 0.97f, 1.0f, 0.75f, 0.95f));
 	}
 }
 

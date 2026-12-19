@@ -519,10 +519,10 @@ void OptionsScreen(SDL_Surface *bg)
 	char buf[80];
 	/* option numbers (ids): 0 music, 1 sound, 2 graphics, 3 effects,
 	   4 widescreen, 5 fullscreen, 6 scanlines, 7 vsync, 8 controls, 9 back,
-	   10 theme, 11 ray tracing, 12 3D models */
-	char *labels[13] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
-		"Theme", "Ray tracing", "3D models"};
-	char *help[13] = {
+	   10 theme, 11 ray tracing, 12 3D models, 13 crystal colour */
+	char *labels[14] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
+		"Theme", "Ray tracing", "3D models", "Crystal colour"};
+	char *help[14] = {
 		"Left / right to adjust",
 		"Left / right to adjust",
 		"Enhanced: dynamic lights, soft shadows, bloom",
@@ -535,10 +535,11 @@ void OptionsScreen(SDL_Surface *bg)
 		"",
 		"",
 		"Ray traced bounce light and reflections",
-		"3D models instead of sprites (walls too)"
+		"3D models instead of sprites (walls too)",
+		"Make psi crystals easier to spot"
 	};
-	static const int order[13] = { 0, 1, 2, 10, 11, 12, 3, 4, 5, 6, 7, 8, 9 };
-	int ids[13];          /* rows shown -> option number above */
+	static const int order[14] = { 0, 1, 2, 10, 11, 12, 13, 3, 4, 5, 6, 7, 8, 9 };
+	int ids[14];          /* rows shown -> option number above */
 	SDL_Event ev;
 	int i, val;
 	/* layout: normal, or double size text with tall rows on phones */
@@ -548,7 +549,7 @@ void OptionsScreen(SDL_Surface *bg)
 	int bx, by, bh;
 	int bar_x = 0, bar_w = 12 * 8 * ts;
 
-	for (i = 0; i < 13; i++) {
+	for (i = 0; i < 14; i++) {
 #ifdef __ANDROID__
 		if (order[i] == 5) continue;      /* always full screen on a phone */
 		if (order[i] >= 10) continue;     /* PC only for now */
@@ -620,6 +621,10 @@ void OptionsScreen(SDL_Surface *bg)
 					break;
 				case 11: if (gfx_cfg.enhanced) gfx_cfg.raytrace ^= 1; break;
 				case 12: if (gfx_cfg.enhanced) gfx_cfg.models ^= 1; break;
+				case 13:
+					if (left) gfx_cfg.gem_col = (gfx_cfg.gem_col + GEM_COLOURS - 1) % GEM_COLOURS;
+					else gfx_cfg.gem_col = (gfx_cfg.gem_col + 1) % GEM_COLOURS;
+					break;
 			}
 			if (vol) {
 				if (set_vol >= 0) *vol = set_vol;
@@ -653,11 +658,12 @@ void OptionsScreen(SDL_Surface *bg)
 				case 10: val = gfx_cfg.theme; break;
 				case 11: val = gfx_cfg.raytrace; break;
 				case 12: val = gfx_cfg.models; break;
+				case 13: val = gfx_cfg.gem_col; break;
 			}
 			if (ui_big && i == sel) DrawRect(bx - 6, y - 7, bw + 12, row - 2, 40);
 			if (ui_big) Touch_MenuItem(i, bx - 8, y - (row - 8 * ts) / 2, bw + 16, row);
 			{
-				int off = id >= 10 && !gfx_cfg.enhanced;
+				int off = id >= 10 && id <= 12 && !gfx_cfg.enhanced;
 				draw_text_s(bx + 12 + 12 * ts, y, labels[id], off ? (i == sel ? 140 : 90) : (i == sel ? 255 : 170), ts);
 				if (off) {
 					sprintf(buf, "(Enhanced only)");
@@ -675,6 +681,7 @@ void OptionsScreen(SDL_Surface *bg)
 				}
 				else if (id == 2) sprintf(buf, "%s", val ? "< Enhanced >" : "< Classic  >");
 				else if (id == 10) sprintf(buf, "< %s >", themes[val].name);
+				else if (id == 13) sprintf(buf, "< %s >", gem_col_names[val]);
 				else sprintf(buf, "%s", val ? "<   On   >" : "<  Off   >");
 				if (id == 2 && !gfx_has_gl) sprintf(buf, "Classic (no GL)");
 				draw_text_s(bx + bw - 24 - strlen(buf)*8*ts, y, buf, i == sel ? 255 : 170, ts);
@@ -686,7 +693,7 @@ void OptionsScreen(SDL_Surface *bg)
 		{
 			int hy = by + 8 + (ts - 1) * 8 + n_items * row + 6 - (ts - 1) * 4;
 			const char *h = help[ids[sel]];
-			if (ids[sel] >= 10 && !gfx_cfg.enhanced) h = "Turn on Enhanced graphics first";
+			if (ids[sel] >= 10 && ids[sel] <= 12 && !gfx_cfg.enhanced) h = "Turn on Enhanced graphics first";
 			else if (ids[sel] == 10) h = themes[gfx_cfg.theme].desc;
 			draw_text(bx + (bw - strlen(h)*8)/2, hy, (char *)h, 160);
 		}

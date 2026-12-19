@@ -655,6 +655,10 @@ void FX_Update()
 		int n = player_gems - last_gems;
 		if (n > 12) n = 12;
 		PalCol(240, &r, &g, &b);
+		{
+			float gr, gg, gb;
+			if (GFX_GemColour(&gr, &gg, &gb)) { r = gr; g = gg; b = gb; }
+		}
 		for (i = 0; i < n + 2; i++) {
 			float ang = frand() * 6.2831853f;
 			Spawn(px + cosf(ang) * 6, py + sinf(ang) * 6, cosf(ang) * frange(0.5f, 1.5f),
@@ -972,6 +976,10 @@ void FX_SubmitWorld()
 
 	n = FX_CollectGems(bullets, 32);
 	PalCol(245, &r, &g, &b);
+	{
+		float gr, gg, gb;
+		if (GFX_GemColour(&gr, &gg, &gb)) { r = gr * 1.3f; g = gg * 1.3f; b = gb * 1.3f; }
+	}
 	for (i = 0; i < n; i++) {
 		float k = 0.35f * th->gem_k;
 		GFX_AddLightZ(bullets[i*3], bullets[i*3+1], 6, 26, r * k, g * k, b * k, 0);

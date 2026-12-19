@@ -2109,7 +2109,12 @@ void DrawGem(struct diamond *g)
 		draw_pos.w = 8;
 		draw_pos.h = 8;
 	
-		SDL_BlitSurface(d_sprite, &draw_pos, screen, &surf_pos);
+		{
+			int old_layer = GFX_GetLayer();
+			GFX_SetLayer(LAYER_GEM);
+			SDL_BlitSurface(d_sprite, &draw_pos, screen, &surf_pos);
+			GFX_SetLayer(old_layer);
+		}
 	} else {
 		DrawCircle(g->x - scroll_x, g->y - scroll_y, 6, (rand()%64) ^ fxp);
 		draw_text(g->x - 4 - scroll_x, g->y - 4 - scroll_y, hp_icon, (200+rand()%56) ^ fxp);

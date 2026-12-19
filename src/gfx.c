@@ -462,6 +462,7 @@ static const char *fs_comp =
 	"uniform ivec2 uGridSize;\n"
 	"uniform sampler2D uGI;\n"
 	"uniform float uGIk;\n"
+	"uniform vec4 uGem;\n"
 	"uniform float uEmisK;\n"
 	"uniform sampler2D uFloat;\n"
 	"uniform int uUseFloat;\n"
@@ -528,6 +529,15 @@ static const char *fs_comp =
 	"  if (uUseFloat == 1) { vec2 fv = texelFetch(uFloat, ip, 0).rg; if (fv.g > 0.002) wm = fv; }\n"
 	"  vec3 alb = pow(pal(wm.r), vec3(2.2));\n"
 	"  int mat = int(wm.g*255.0 + 0.5);\n"
+	"  if (mat == 4) {\n"      /* psi crystal: original look, or the chosen colour */
+	"    if (uGem.a < 0.5) mat = 2;\n"
+	"    else {\n"
+	"      float v = wm.r;\n"
+	"      vec3 gc = pow(uGem.rgb, vec3(2.2)) * (0.35 + 1.6 * v) + vec3(1.0) * smoothstep(0.85, 1.0, v) * 0.6;\n"
+	"      oCol = vec4(gc * (uLit == 1 ? 1.5 * uEmisK : 1.0) * (1.0 - uDim), 1.0);\n"
+	"      return;\n"
+	"    }\n"
+	"  }\n"
 	"  if (mat != 2) alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))), uDesat);\n"
 	"  if (uLit == 0) { oCol = vec4(alb * (1.0 - uDim), 1.0); return; }\n"
 	"  vec3 col;\n"
@@ -1436,6 +1446,7 @@ void GFX_LoadConfig()
 		else if (!strcmp(key, "raytracing")) gfx_cfg.raytrace = val;
 		else if (!strcmp(key, "models_3d")) gfx_cfg.models = val;
 		else if (!strcmp(key, "zoom")) gfx_cfg.zoom = val;
+		else if (!strcmp(key, "crystal_colour")) gfx_cfg.gem_col = (val >= 0 && val < GEM_COLOURS) ? val : 0;
 	}
 	if (gfx_cfg.theme < 0 || gfx_cfg.theme >= THEME_COUNT) gfx_cfg.theme = 0;
 	if (gfx_cfg.music_volume < 0) gfx_cfg.music_volume = 0;
@@ -1461,6 +1472,7 @@ void GFX_SaveConfig()
 	fprintf(f, "raytracing = %d\n", gfx_cfg.raytrace);
 	fprintf(f, "models_3d = %d\n", gfx_cfg.models);
 	fprintf(f, "zoom = %d\n", gfx_cfg.zoom > 0 ? gfx_cfg.zoom : 100);
+	fprintf(f, "crystal_colour = %d\n", gfx_cfg.gem_col);
 	Input_WriteCfg(f);
 	fclose(f);
 }
@@ -1635,6 +1647,37 @@ void GFX_Shutdown()
 	if (glctx) SDL_GL_DeleteContext(glctx);
 	if (ren) SDL_DestroyRenderer(ren);
 	if (win) SDL_DestroyWindow(win);
+}
+
+/* ------------------------------------------------------------------ */
+/* crystal colour                                                       */
+/* ------------------------------------------------------------------ */
+
+const char *gem_col_names[GEM_COLOURS] = {
+	"Original", "Gold", "Emerald", "Ruby", "Amethyst", "Cyan", "White", "Rainbow"
+};
+static const float gem_rgb[GEM_COLOURS][3] = {
+	{ 1, 1, 1 }, { 1.0f, 0.78f, 0.18f }, { 0.25f, 1.0f, 0.4f }, { 1.0f, 0.22f, 0.28f },
+	{ 0.78f, 0.38f, 1.0f }, { 0.2f, 0.95f, 1.0f }, { 1, 1, 1 }, { 1, 1, 1 }
+};
+
+int GFX_GemColour(float *r, float *g, float *b)
+{
+	int c = gfx_cfg.gem_col;
+	if (c <= 0 || c >= GEM_COLOURS || !gfx_has_gl) { *r = *g = *b = 1; return 0; }
+	if (c == GEM_COLOURS - 1) {
+		/* rainbow: cycling hue */
+		float h = fmodf(SDL_GetTicks() / 1600.0f, 1.0f) * 6.0f;
+		float x = 1.0f - fabsf(fmodf(h, 2.0f) - 1.0f);
+		int k = (int)h;
+		*r = (k == 0 || k == 5) ? 1 : (k == 1 || k == 4) ? x : 0;
+		*g = (k == 1 || k == 2) ? 1 : (k == 0 || k == 3) ? x : 0;
+		*b = (k == 3 || k == 4) ? 1 : (k == 2 || k == 5) ? x : 0;
+		*r = 0.2f + 0.8f * *r; *g = 0.2f + 0.8f * *g; *b = 0.2f + 0.8f * *b;
+		return 1;
+	}
+	*r = gem_rgb[c][0]; *g = gem_rgb[c][1]; *b = gem_rgb[c][2];
+	return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2074,6 +2117,11 @@ static void PresentGL_()
 	qUniform1f(U(p_comp, "uDesat"), lit ? th->desat : 0.0f);
 	qUniform1f(U(p_comp, "uGIk"), (rt && gi2_valid) ? 1.2f : 0.0f);
 	qUniform1f(U(p_comp, "uEmisK"), lit ? th->emissive_k : 1.0f);
+	{
+		float gr, gg, gb;
+		int on = GFX_GemColour(&gr, &gg, &gb);
+		qUniform4f(U(p_comp, "uGem"), gr, gg, gb, on ? 1.0f : 0.0f);
+	}
 	{
 		float sx = 0, sy = 0;
 		int nw = 0, i;

@@ -41,7 +41,8 @@ enum {
 	LAYER_WORLD = 0,     /* floors and walls: lit, shadowed, bump mapped */
 	LAYER_SPRITE = 1,    /* characters: lit, cast drop shadows            */
 	LAYER_EMISSIVE = 2,  /* bullets, psi arcs, effects: glow, no lighting */
-	LAYER_UI = 3         /* HUD / text: drawn on top, unaffected          */
+	LAYER_UI = 3,        /* HUD / text: drawn on top, unaffected          */
+	LAYER_GEM = 4        /* psi crystals: glow in the chosen crystal colour */
 };
 
 typedef struct {
@@ -57,6 +58,7 @@ typedef struct {
 	int raytrace;    /* ray traced bounce light / soft shadows / reflections */
 	int models;      /* 3D models instead of sprites (enhanced mode only)  */
 	int zoom;        /* game view zoom in percent (- / = / mouse wheel)    */
+	int gem_col;     /* psi crystal colour (GFX_GemColour), 0 = original   */
 } GfxSettings;
 
 extern GfxSettings gfx_cfg;
@@ -84,6 +86,12 @@ SDL_Surface *GFX_SnapshotWorld43();
 void  GFX_ZoomBy(float f);
 void  GFX_SetZoomEnabled(int on);   /* the game turns it on during play */
 float GFX_Zoom();
+
+/* Psi crystal colours (Options -> Crystal colour). */
+#define GEM_COLOURS 8
+extern const char *gem_col_names[GEM_COLOURS];
+/* The current crystal colour; returns 0 for the original look. */
+int GFX_GemColour(float *r, float *g, float *b);
 
 /* Enhanced automap (gfxmap.inl), enhanced graphics only. */
 typedef struct {
