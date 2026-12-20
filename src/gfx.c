@@ -2533,6 +2533,21 @@ void GFX_Present()
 				exit(0);
 			}
 			memset(&ev, 0, sizeof(ev));
+			if (!strcmp(script[i].what, "tap")) {
+				/* frame:tap:X*1000+Y: a finger tap at a UI point (touch menus) */
+				int wx, wy, ww = 1, wh = 1, k;
+				UIToMouse(script[i].arg / 1000, script[i].arg % 1000, &wx, &wy);
+				SDL_GetWindowSize(win, &ww, &wh);
+				for (k = 0; k < 2; k++) {
+					memset(&ev, 0, sizeof(ev));
+					ev.type = k ? SDL_FINGERUP : SDL_FINGERDOWN;
+					ev.tfinger.fingerId = 77;
+					ev.tfinger.x = (float)wx / ww;
+					ev.tfinger.y = (float)wy / wh;
+					SDL_PushEvent(&ev);
+				}
+				continue;
+			}
 			if (!strcmp(script[i].what, "click") || !strcmp(script[i].what, "hover")) {
 				/* frame:click:X*1000+Y, in UI (640x480 menu) coordinates */
 				int wx, wy, k = !strcmp(script[i].what, "click");

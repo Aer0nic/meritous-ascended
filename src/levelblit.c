@@ -1947,14 +1947,22 @@ int DungeonPlay(char *fname)
 		
 		if (game_paused && (!map_enabled) && (!voluntary_exit)) {
 			if (ui_big) {
-				/* phones: big box, tap it to carry on */
-				int pw = 300, ph = 84, px = (SCREEN_W - pw) / 2, py = (480 - ph) / 2;
+				/* phones: big box with Resume and Options buttons */
+				int pw = 480, ph = 150, px = (SCREEN_W - pw) / 2, py = (480 - ph) / 2;
+				int bw2 = 200, bh2 = 50, by2 = py + ph - bh2 - 20;
+				int b1 = px + 26, b2 = px + pw - 26 - bw2;
 				for (i = 0; i < 10; i++) {
 					DrawRect(px - i, py - i, pw + 2*i, ph + 2*i, 64 - i*5);
 				}
-				draw_text_s((SCREEN_W - 6 * 24) / 2, py + 16, "Paused", 255, 3);
-				draw_text((SCREEN_W - 13 * 8) / 2, py + 56, "Tap to resume", 180);
-				Touch_MenuItem(3, px - 10, py - 10, pw + 20, ph + 20);
+				draw_text_s((SCREEN_W - 6 * 24) / 2, py + 20, "Paused", 255, 3);
+				DrawRect(b1, by2, bw2, bh2, 160);
+				DrawRect(b1 + 3, by2 + 3, bw2 - 6, bh2 - 6, 40);
+				draw_text_s(b1 + (bw2 - 6 * 16) / 2, by2 + 17, "Resume", 255, 2);
+				DrawRect(b2, by2, bw2, bh2, 160);
+				DrawRect(b2 + 3, by2 + 3, bw2 - 6, bh2 - 6, 40);
+				draw_text_s(b2 + (bw2 - 7 * 16) / 2, by2 + 17, "Options", 255, 2);
+				Touch_MenuItem(3, b1, by2, bw2, bh2);
+				Touch_MenuItem(4, b2, by2, bw2, bh2);
 			} else {
 			for (i = 0; i < 10; i++) {
 				DrawRect((SCREEN_W - 6 * 8) / 2 - i, (480 - 8) / 2 - i, 6*8 + 2*i, 8 + 2*i, 64 - i*5);
@@ -2044,6 +2052,11 @@ int DungeonPlay(char *fname)
 			if (voluntary_exit && menu_tap == 1) enter_pressed = 1;
 			else if (voluntary_exit && menu_tap == 2) { voluntary_exit = 0; game_paused = 0; }
 			else if (menu_tap == 3 && game_paused && !map_enabled && !voluntary_exit) game_paused = 0;
+			else if (menu_tap == 4 && game_paused && !map_enabled && !voluntary_exit) {
+				/* phones: options from the pause box; back to the pause box after */
+				menu_tap = -1;
+				InGameOptions();
+			}
 			menu_tap = -1;
 		}
 		Autoplay_Frame();

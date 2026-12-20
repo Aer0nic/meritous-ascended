@@ -228,8 +228,8 @@ with the classic look. `MERITOUS_NO_GL=1` forces that mode.
 
 The `android/` folder builds an APK with the same game (randomizer, lighting,
 everything) for phones and tablets.
-Themes, ray tracing and 3D models are PC only for now: the Android options menu
-hides them, and the APK has not been rebuilt or tested with them.
+Themes, ray tracing, 3D models, crystal colour, Quality of life and Autoplay
+are PC only for now: the Android options menu hides them.
 
 To build:
 
@@ -247,7 +247,8 @@ To build:
   Back gesture works as Escape (close the map, quit prompt).
 * Menus are drawn with double size text and can be tapped directly: the
   title menu, Options (tap a volume bar to set it), Controls, the quit prompt
-  and the pause box. In-game prompts show the touch button names
+  and the pause box, which has Resume and Options buttons (Options opens the
+  options menu without leaving the game). In-game prompts show the touch button names
   ("Press USE to ...") and use larger text.
 * Game controllers work too (also on the desktop): stick/D-pad move, A uses,
   X / RB / RT charge, Y map, Start pause, LB help, B / Back escape. Using a
@@ -287,7 +288,9 @@ saves screenshots, for checking rendering without touching the desktop:
     MERITOUS_CFG=/tmp/test.cfg MERITOUS_SAVE=/tmp/test.sav MERITOUS_SHOT_DIR=/tmp/shots \
     MERITOUS_SCRIPT="230:Return:1;232:Return:0;g30:shot;g40:space:1;g80:space:0;g84:shot;g100:quit" ./meritous
 
-Entries are `frame:key:down(1)/up(0)`, `frame:shot` or `frame:quit`. A `g`
+Entries are `frame:key:down(1)/up(0)`, `frame:shot` or `frame:quit`, and
+`frame:click:X*1000+Y` or `frame:tap:X*1000+Y` (a mouse click or a finger tap
+at a menu point; with `MERITOUS_TOUCH=1` the desktop shows the phone UI). A `g`
 prefix counts frames from the start of gameplay. `MERITOUS_SAVE=/path` uses a
 different save file, so tests never touch `SaveFile.sav`. Other test hooks:
 `MERITOUS_TEST_ROOM=n` (start in a room with at least n enemies),
