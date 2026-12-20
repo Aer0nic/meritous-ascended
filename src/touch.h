@@ -53,6 +53,9 @@ const char *Touch_ActionLabel(int action);
 extern Uint32 touch_menu_event;
 /* 1 on phones: menus and messages are drawn with double size text. */
 extern int ui_big;
+/* Set by the game loop: 0 hides the AUTO button, 1 shows it, 2 shows it lit
+   (autoplay on). It sends F10, the autoplay toggle. */
+extern int touch_auto_button;
 void Touch_MenuItem(int id, int x, int y, int w, int h);
 /* From the renderer, once per frame before Touch_Frame: where the game
    image (sw x sh game pixels) sits in the drawable. */

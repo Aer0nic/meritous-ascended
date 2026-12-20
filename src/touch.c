@@ -17,11 +17,13 @@
 #include <SDL.h>
 #include "touch.h"
 #include "input.h"
+#include "gfx.h"
 
 int touch_visible = 0;
 int touch_gameplay = 0;
 Uint32 touch_menu_event = 0;
 int ui_big = 0;
+int touch_auto_button = 0;
 
 /* events we push carry this window id so the filter lets them through */
 #define SYNTH_WINDOW 0x7A0C4u
@@ -37,7 +39,9 @@ int ui_big = 0;
 /* layout, in units of the window height (x runs 0..aspect)             */
 /* ------------------------------------------------------------------ */
 
-enum { B_CHARGE, B_USE, B_MAP, B_PAUSE, B_HELP, N_BUTTONS };
+enum { B_CHARGE, B_USE, B_MAP, B_PAUSE, B_HELP, B_AUTO, N_BUTTONS };
+#define ACT_AUTO (-1)      /* the AUTO button: F10, the autoplay toggle */
+#define BUTTON_SHOWN(i) ((i) != B_AUTO || touch_auto_button)
 
 typedef struct { int act; float x, y, r; const char *label; } Button;
 
@@ -58,6 +62,7 @@ static void Layout()
 		{ ACT_MAP,      a - 0.08f, 0.19f, 0.065f, "MAP" },
 		{ ACT_PAUSE,    a - 0.08f, 0.37f, 0.065f, "II"  },
 		{ ACT_HELP,     a - 0.24f, 0.19f, 0.065f, "?"   },
+		{ ACT_AUTO,     a - 0.24f, 0.37f, 0.065f, "AUTO" },
 	};
 	memcpy(buttons, b, sizeof(b));
 }
@@ -69,8 +74,13 @@ static void Layout()
 static SDL_mutex *lock = NULL;
 
 #define MAX_FINGERS 10
-typedef struct { SDL_FingerID id; int used; int target; int item; } Finger;  /* target: 0 stick, 1+n button n, -2 menu item */
+typedef struct { SDL_FingerID id; int used; int target; int item; float x, y; Uint32 t0; } Finger;  /* target: 0 stick, 1+n button n, -2 menu item, -3 free (pinch) */
 #define T_MENU (-2)
+#define T_FREE (-3)
+/* pinch zoom: two free fingers; a stick finger that is joined by another
+   one within PINCH_MS turns into a pinch too */
+#define PINCH_MS 300
+static float pinch_d = 0;
 
 /* menu items: registered while a frame is drawn, live from the next present */
 #define MAX_ITEMS 32
@@ -177,6 +187,7 @@ static void ReleaseAll(Queue *q)
 
 static SDL_Keycode KeyFor(int act)
 {
+	if (act == ACT_AUTO) return SDLK_F10;
 	switch (act) {
 		case ACT_UP: return SDLK_UP;
 		case ACT_DOWN: return SDLK_DOWN;
@@ -234,6 +245,7 @@ static int HitButton(float x, float y)
 	float bd = 1e9f;
 	for (i = 0; i < N_BUTTONS; i++) {
 		float dx = x - buttons[i].x, dy = y - buttons[i].y;
+		if (!BUTTON_SHOWN(i)) continue;
 		float d = sqrtf(dx * dx + dy * dy);
 		if (d < buttons[i].r * 1.35f && d < bd) {
 			bd = d;
@@ -251,6 +263,34 @@ static void ButtonUpdate(Queue *q, int b)
 	}
 	button_down[b] = on;
 	Hold(q, KeyFor(buttons[b].act), SRC_BUTTON, on);
+}
+
+static void StickRelease(Queue *q)
+{
+	stick_on = 0;
+	stick_kx = stick_ky = 0;
+	stick_ox = STICK_RX;
+	stick_oy = STICK_RY;
+	StickDirs(q);
+}
+
+/* the two free fingers, or -1 */
+static int PinchPair(int *a, int *b)
+{
+	int i, n = 0;
+	for (i = 0; i < MAX_FINGERS; i++) {
+		if (fingers[i].used && fingers[i].target == T_FREE) {
+			if (n == 0) *a = i; else if (n == 1) *b = i;
+			n++;
+		}
+	}
+	return n == 2;
+}
+
+static float PinchDist(int a, int b)
+{
+	float dx = fingers[a].x - fingers[b].x, dy = fingers[a].y - fingers[b].y;
+	return sqrtf(dx * dx + dy * dy);
 }
 
 static void TouchEvent(Queue *q, SDL_Event *e)
@@ -271,6 +311,9 @@ static void TouchEvent(Queue *q, SDL_Event *e)
 		}
 		fingers[f].used = 1;
 		fingers[f].id = e->tfinger.fingerId;
+		fingers[f].x = x;
+		fingers[f].y = y;
+		fingers[f].t0 = SDL_GetTicks();
 		b = HitButton(x, y);
 		if (b >= 0) {
 			fingers[f].target = 1 + b;
@@ -289,15 +332,35 @@ static void TouchEvent(Queue *q, SDL_Event *e)
 			StickMove(x, y);
 			StickDirs(q);
 		} else {
-			fingers[f].used = 0;
+			/* free finger: the second one makes a pinch. A stick placed
+			   just before counts as the first finger of the pinch. */
+			int a = 0, c = 0;
+			fingers[f].target = T_FREE;
+			for (i = 0; i < MAX_FINGERS; i++) {
+				if (i != f && fingers[i].used && fingers[i].target == 0 &&
+				    SDL_GetTicks() - fingers[i].t0 < PINCH_MS) {
+					fingers[i].target = T_FREE;
+					StickRelease(q);
+				}
+			}
+			pinch_d = PinchPair(&a, &c) ? PinchDist(a, c) : 0;
 		}
 		return;
 	}
 	if (f < 0) return;
 	if (e->type == SDL_FINGERMOTION) {
+		fingers[f].x = x;
+		fingers[f].y = y;
 		if (fingers[f].target == 0) {
 			StickMove(x, y);
 			StickDirs(q);
+		} else if (fingers[f].target == T_FREE) {
+			int a = 0, c = 0;
+			if (PinchPair(&a, &c)) {
+				float d = PinchDist(a, c);
+				if (pinch_d > 0.02f && d > 0.02f) GFX_PinchZoom(d / pinch_d);
+				pinch_d = d;
+			}
 		}
 		return;
 	}
@@ -315,11 +378,9 @@ static void TouchEvent(Queue *q, SDL_Event *e)
 			SDL_PushEvent(&u);
 		}
 	} else if (fingers[f].target == 0) {
-		stick_on = 0;
-		stick_kx = stick_ky = 0;
-		stick_ox = STICK_RX;
-		stick_oy = STICK_RY;
-		StickDirs(q);
+		StickRelease(q);
+	} else if (fingers[f].target == T_FREE) {
+		pinch_d = 0;
 	} else {
 		ButtonUpdate(q, fingers[f].target - 1);
 	}
@@ -533,6 +594,7 @@ static int FillWidgets(TouchWidget *w, int dh)
 		w[n].label[0] = 0;
 		n++;
 		for (i = 0; i < N_BUTTONS && n < TOUCH_MAX_WIDGETS; i++) {
+			if (!BUTTON_SHOWN(i)) continue;
 			w[n].kind = TW_BUTTON;
 			w[n].x = buttons[i].x * s;
 			w[n].y = buttons[i].y * s;
@@ -540,6 +602,7 @@ static int FillWidgets(TouchWidget *w, int dh)
 			w[n].kx = w[n].ky = 0;
 			w[n].pressed = button_down[i];
 			w[n].alpha = button_down[i] ? 0.95f : 0.55f;
+			if (i == B_AUTO && touch_auto_button == 2) w[n].alpha = 0.95f;   /* lit while the bot plays */
 			strncpy(w[n].label, buttons[i].label, sizeof(w[n].label) - 1);
 			w[n].label[sizeof(w[n].label) - 1] = 0;
 			n++;

@@ -63,7 +63,7 @@ static float zoom_cur = 1.0f, zoom_tgt = 1.0f;
 static int zoom_dir = 0;          /* held - / = key: -1 out, +1 in */
 static int zoom_ok = 0;           /* zoom only during gameplay with GL */
 SDL_Surface *screen = NULL;
-GfxSettings gfx_cfg = { 1, 1, 0, 0, 1, 0, 8, 8, 0, 0, 0, .ap_style = 1 };
+GfxSettings gfx_cfg = { 1, 1, 0, 0, 1, 0, 8, 8, 0, 0, 0, .ap_style = 1, .ap_button = 1 };
 int gfx_has_gl = 0;
 
 /* ------------------------------------------------------------------ */
@@ -1488,6 +1488,7 @@ void GFX_LoadConfig()
 		else if (!strcmp(key, "psi_pull")) gfx_cfg.psi_pull = val ? 1 : 0;
 		else if (!strcmp(key, "autoplay_goal")) gfx_cfg.ap_goal = (val >= 0 && val < 5) ? val : 0;
 		else if (!strcmp(key, "autoplay_tactics")) gfx_cfg.ap_style = (val >= 0 && val < 3) ? val : 1;
+		else if (!strcmp(key, "autoplay_button")) gfx_cfg.ap_button = val ? 1 : 0;
 		else if (!strcmp(key, "crystal_colour")) gfx_cfg.gem_col = (val >= 0 && val < GEM_COLOURS) ? val : 0;
 	}
 	if (gfx_cfg.theme < 0 || gfx_cfg.theme >= THEME_COUNT) gfx_cfg.theme = 0;
@@ -1519,6 +1520,7 @@ void GFX_SaveConfig()
 	fprintf(f, "psi_pull = %d\n", gfx_cfg.psi_pull);
 	fprintf(f, "autoplay_goal = %d\n", gfx_cfg.ap_goal);
 	fprintf(f, "autoplay_tactics = %d\n", gfx_cfg.ap_style);
+	fprintf(f, "autoplay_button = %d\n", gfx_cfg.ap_button);
 	Input_WriteCfg(f);
 	fclose(f);
 }
@@ -1754,6 +1756,12 @@ void GFX_ZoomBy(float f)
 		/* stop at exactly 1x when passing through it */
 		if ((old - 1.0f) * (zoom_tgt - 1.0f) < 0.0f) zoom_tgt = 1.0f;
 	}
+}
+
+/* touch: a pinch zooms the view during play, or the map while it is open */
+void GFX_PinchZoom(float f)
+{
+	if ((zoom_ok && !classic43) || map_open) GFX_ZoomBy(f);
 }
 
 void GFX_SetZoomEnabled(int on)
@@ -2533,6 +2541,23 @@ void GFX_Present()
 				exit(0);
 			}
 			memset(&ev, 0, sizeof(ev));
+			if (!strcmp(script[i].what, "pinch")) {
+				/* frame:pinch:P: two fingers around the right part of the
+				   screen spread from 10% to P% apart, then lift */
+				int k, j;
+				for (k = 0; k < 5; k++) {
+					float d = k == 0 ? 0.10f : k < 4 ? 0.10f + (script[i].arg / 1000.0f - 0.10f) * k / 3.0f : 0;
+					for (j = 0; j < 2; j++) {
+						memset(&ev, 0, sizeof(ev));
+						ev.type = k == 0 ? SDL_FINGERDOWN : k < 4 ? SDL_FINGERMOTION : SDL_FINGERUP;
+						ev.tfinger.fingerId = 80 + j;
+						ev.tfinger.x = 0.75f + (j ? d : -d) * 0.5f;
+						ev.tfinger.y = 0.55f;
+						SDL_PushEvent(&ev);
+					}
+				}
+				continue;
+			}
 			if (!strcmp(script[i].what, "tap")) {
 				/* frame:tap:X*1000+Y: a finger tap at a UI point (touch menus) */
 				int wx, wy, ww = 1, wh = 1, k;

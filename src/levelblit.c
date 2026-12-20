@@ -52,7 +52,7 @@
 #define PLAYERW 16
 #define PLAYERH 24
 
-#define MERITOUS_VERSION "v 1.1"
+#define MERITOUS_VERSION "v 1.4"
 int RECORDING = 0;
 int PLAYBACK = 0;
 
@@ -535,7 +535,7 @@ static int MenuMouse(SDL_Event *ev, int x0, int x1, int y0, int row_h, int n, in
 /* Options -> Autoplay: on / off, the goal and the tactics */
 static void AutoplayScreen(SDL_Surface *bg)
 {
-	int n = 4;      /* autoplay, goal, tactics, back */
+	int n = 5;      /* autoplay, goal, tactics, on-screen button, back */
 	int sel = 0, done = 0, t = 0, i;
 	int ts = ui_big ? 2 : 1;                 /* phones: double size, tappable */
 	int bw = ui_big ? 600 : 360, row = ui_big ? 34 : 16;
@@ -580,6 +580,7 @@ static void AutoplayScreen(SDL_Surface *bg)
 			if (sel == 0) Autoplay_Set(!Autoplay_On());
 			else if (sel == 1) gfx_cfg.ap_goal = (gfx_cfg.ap_goal + (left ? AP_GOAL_COUNT - 1 : 1)) % AP_GOAL_COUNT;
 			else if (sel == 2) gfx_cfg.ap_style = (gfx_cfg.ap_style + (left ? AP_STYLE_COUNT - 1 : 1)) % AP_STYLE_COUNT;
+			else if (sel == 3) gfx_cfg.ap_button ^= 1;
 			else done = 1;
 			GFX_SaveConfig();
 		}
@@ -591,7 +592,7 @@ static void AutoplayScreen(SDL_Surface *bg)
 		for (i = 0; i < n; i++) {
 			int y = by + 8 + (ts - 1) * 8 + i * row;
 			int col = i == sel ? 255 : 170;
-			static const char *labels[] = { "Autoplay", "Goal", "Tactics", "Back" };
+			static const char *labels[] = { "Autoplay", "Goal", "Tactics", "AUTO button", "Back" };
 			if (ui_big) {
 				if (i == sel) DrawRect(bx - 6, y - 7, bw + 12, row - 2, 40);
 				Touch_MenuItem(i, bx - 8, y - (row - 8 * ts) / 2, bw + 16, row);
@@ -601,13 +602,15 @@ static void AutoplayScreen(SDL_Surface *bg)
 			if (i == 0) sprintf(buf, "%s", Autoplay_On() ? "<   On   >" : "<  Off   >");
 			if (i == 1) sprintf(buf, "< %s >", ap_goal_names[gfx_cfg.ap_goal]);
 			if (i == 2) sprintf(buf, "< %s >", ap_style_names[gfx_cfg.ap_style]);
+			if (i == 3) sprintf(buf, "%s", gfx_cfg.ap_button ? "<   On   >" : "<  Off   >");
 			if (buf[0]) draw_text_s(bx + bw - 16 - strlen(buf)*8*ts, y, buf, col, ts);
 			if (i == sel) draw_text_s(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40, ts);
 		}
 		{
 			const char *h1 = "", *h2 = "";
 			int hy = by + 8 + (ts - 1) * 8 + n * row + 12;
-			if (sel == 0 && ui_big) { h1 = "The bot plays for you. Tap its status"; h2 = "line at the top to take over"; }
+			if (sel == 3) { h1 = "An AUTO button beside the touch controls"; h2 = "turns autoplay on and off during play"; }
+			else if (sel == 0 && ui_big) { h1 = "The bot plays for you. Tap AUTO or its"; h2 = "status line at the top to take over"; }
 			else if (sel == 0) { h1 = "The bot plays for you. Press F10"; h2 = "at any time to take over or hand back"; }
 			if (sel == 1) { h1 = ap_goal_help[gfx_cfg.ap_goal]; h2 = "then it goes on to finish the game"; }
 			if (sel == 2) { h1 = ap_style_help[gfx_cfg.ap_style][0]; h2 = ap_style_help[gfx_cfg.ap_style][1]; }
@@ -633,8 +636,10 @@ static void QoLScreen(SDL_Surface *bg)
 	};
 	int nq = 1, n = nq + 1;
 	int sel = 0, done = 0, t = 0, i;
-	int bx = 160, bw = 320, row = 16;
-	int bh = 36 + n * row + 68, by = 200;
+	int ts = ui_big ? 2 : 1;                 /* phones: double size, tappable */
+	int bw = ui_big ? 560 : 320, row = ui_big ? 34 : 16;
+	int bx = (640 - bw) / 2;
+	int bh = 36 + n * row + 68 + (ui_big ? 10 : 0), by = ui_big ? (480 - bh) / 2 + 30 : 200;
 	char buf[40];
 	SDL_Event ev;
 
@@ -643,7 +648,11 @@ static void QoLScreen(SDL_Surface *bg)
 		while (SDL_PollEvent(&ev)) {
 			if (GFX_HandleEvent(&ev)) continue;
 			if (ev.type == SDL_QUIT) done = 1;
-			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
+			if (touch_menu_event && ev.type == touch_menu_event) {
+				if (ev.user.code >= 0 && ev.user.code < n) { sel = ev.user.code; act = 1; }
+				continue;
+			}
+			if (!ui_big && MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
 			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
 				switch (ev.key.keysym.sym) {
 					case SDLK_UP: case SDLK_w: sel = (sel + n - 1) % n; break;
@@ -666,24 +675,28 @@ static void QoLScreen(SDL_Surface *bg)
 		SDL_BlitSurface(bg, NULL, screen, NULL);
 		for (i = 0; i < 12; i++)
 			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
-		draw_text(bx + (bw - 14*8)/2, by - 18, "QUALITY OF LIFE", 255);
+		draw_text_s(bx + (bw - 15*8*ts)/2, by - 18 - (ts - 1) * 2, "QUALITY OF LIFE", 255, ts);
 		for (i = 0; i < n; i++) {
-			int y = by + 8 + i * row;
+			int y = by + 8 + (ts - 1) * 8 + i * row;
 			int col = i == sel ? 255 : 170;
-			draw_text(bx + 24, y, (char *)(i < nq ? names[i] : "Back"), col);
+			if (ui_big) {
+				if (i == sel) DrawRect(bx - 6, y - 7, bw + 12, row - 2, 40);
+				Touch_MenuItem(i, bx - 8, y - (row - 8 * ts) / 2, bw + 16, row);
+			}
+			draw_text_s(bx + 12 + 12 * ts, y, (char *)(i < nq ? names[i] : "Back"), col, ts);
 			if (i == 0) {
 				sprintf(buf, "%s", gfx_cfg.psi_pull ? "<   On   >" : "<  Off   >");
-				draw_text(bx + bw - 24 - strlen(buf)*8, y, buf, col);
+				draw_text_s(bx + bw - 24 - strlen(buf)*8*ts, y, buf, col, ts);
 			}
-			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+			if (i == sel) draw_text_s(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40, ts);
 		}
 		if (sel < nq) {
-			int k;
+			int k, hy = by + 8 + (ts - 1) * 8 + n * row + 12;
 			for (k = 0; k < 2; k++)
-				draw_text(bx + (bw - strlen(helps[sel][k])*8)/2, by + 8 + n * row + 12 + k * 12, (char *)helps[sel][k], 160);
+				draw_text(bx + (bw - strlen(helps[sel][k])*8)/2, hy + k * 12, (char *)helps[sel][k], 160);
 			if (sel == 0) {
 				const char *m = artifacts[7] ? "Inactive: you have Crystal gatherer" : "Off once you have Crystal gatherer";
-				draw_text(bx + (bw - strlen(m)*8)/2, by + 8 + n * row + 40, (char *)m, 110);
+				draw_text(bx + (bw - strlen(m)*8)/2, hy + 28, (char *)m, 110);
 			}
 		}
 		FX_TitleUpdate();
@@ -711,8 +724,10 @@ static void ModelsScreen(SDL_Surface *bg)
 	};
 	int n = M3D_PARTS + 2;      /* master, parts, back */
 	int sel = 0, done = 0, t = 0, i;
-	int bx = 160, bw = 320, row = 16;
-	int bh = 36 + n * row + 52, by = 184 - 16;
+	int ts = ui_big ? 2 : 1;                 /* phones: double size, tappable */
+	int bw = ui_big ? 560 : 320, row = ui_big ? 32 : 16;
+	int bx = (640 - bw) / 2;
+	int bh = 36 + n * row + 52, by = ui_big ? (480 - bh) / 2 + 30 : 184 - 16;
 	char buf[40];
 	SDL_Event ev;
 
@@ -721,7 +736,11 @@ static void ModelsScreen(SDL_Surface *bg)
 		while (SDL_PollEvent(&ev)) {
 			if (GFX_HandleEvent(&ev)) continue;
 			if (ev.type == SDL_QUIT) done = 1;
-			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
+			if (touch_menu_event && ev.type == touch_menu_event) {
+				if (ev.user.code >= 0 && ev.user.code < n) { sel = ev.user.code; act = 1; }
+				continue;
+			}
+			if (!ui_big && MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
 			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
 				switch (ev.key.keysym.sym) {
 					case SDLK_UP: case SDLK_w: sel = (sel + n - 1) % n; break;
@@ -745,9 +764,9 @@ static void ModelsScreen(SDL_Surface *bg)
 		SDL_BlitSurface(bg, NULL, screen, NULL);
 		for (i = 0; i < 12; i++)
 			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
-		draw_text(bx + (bw - 9*8)/2, by - 18, "3D MODELS", 255);
+		draw_text_s(bx + (bw - 9*8*ts)/2, by - 18 - (ts - 1) * 2, "3D MODELS", 255, ts);
 		for (i = 0; i < n; i++) {
-			int y = by + 8 + i * row;
+			int y = by + 8 + (ts - 1) * 8 + i * row;
 			int on = 0, grey = 0, col;
 			const char *label;
 			if (i == 0) { label = "3D models"; on = gfx_cfg.models; }
@@ -757,20 +776,25 @@ static void ModelsScreen(SDL_Surface *bg)
 				grey = !gfx_cfg.models;
 			} else label = "Back";
 			col = grey ? (i == sel ? 150 : 95) : (i == sel ? 255 : 170);
-			draw_text(bx + 12 + 12 + (i > 0 && i <= M3D_PARTS) * 16, y, (char *)label, col);
+			if (ui_big) {
+				if (i == sel) DrawRect(bx - 6, y - 7, bw + 12, row - 2, 40);
+				Touch_MenuItem(i, bx - 8, y - (row - 8 * ts) / 2, bw + 16, row);
+			}
+			draw_text_s(bx + 12 + 12 * ts + (i > 0 && i <= M3D_PARTS) * 16 * ts, y, (char *)label, col, ts);
 			if (i <= M3D_PARTS) {
 				sprintf(buf, "%s", on ? "<   On   >" : "<  Off   >");
-				draw_text(bx + bw - 24 - strlen(buf)*8, y, buf, col);
+				draw_text_s(bx + bw - 24 - strlen(buf)*8*ts, y, buf, col, ts);
 			}
-			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+			if (i == sel) draw_text_s(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40, ts);
 		}
 		{
 			const char *h;
-			if (sel == 0) h = "Master switch (also F8)";
+			int hy = by + 8 + (ts - 1) * 8 + n * row + 8;
+			if (sel == 0) h = ui_big ? "Master switch" : "Master switch (also F8)";
 			else if (sel <= M3D_PARTS) h = gfx_cfg.models ? helps[sel - 1] : "Turn on 3D models to see these";
 			else h = "";
-			draw_text(bx + (bw - strlen(h)*8)/2, by + 8 + n * row + 14, (char *)h, 160);
-			draw_text(bx + (bw - 35*8)/2, by + bh - 54, "Parts left off are drawn as sprites", 110);
+			draw_text(bx + (bw - strlen(h)*8)/2, hy, (char *)h, 160);
+			draw_text(bx + (bw - 35*8)/2, hy + 14, "Parts left off are drawn as sprites", 110);
 		}
 		FX_TitleUpdate();
 		FX_SubmitTitle();
@@ -824,11 +848,15 @@ void OptionsScreen(SDL_Surface *bg)
 	for (i = 0; i < 16; i++) {
 #ifdef __ANDROID__
 		if (order[i] == 5) continue;      /* always full screen on a phone */
-		if (order[i] >= 10 && order[i] != 15) continue;     /* PC only for now (not Autoplay) */
 #endif
 		ids[n_items++] = order[i];
 	}
-	if (ui_big) help[0] = help[1] = "Tap the bar or use left / right";
+	if (ui_big && n_items > 11) row = (480 - 100) / n_items;   /* every option fits */
+	if (ui_big) {
+		help[0] = help[1] = "Tap the bar or use left / right";
+		help[12] = "Tap: choose which things are 3D";
+		help[15] = "Let the bot play (or use the AUTO button)";
+	}
 	bh = 36 + n_items * row + (ui_big ? 34 : 52);
 	bx = (640 - bw) / 2;
 	by = (480 - bh) / 2 + 30;
@@ -851,6 +879,9 @@ void OptionsScreen(SDL_Surface *bg)
 							set_vol = tx < bar_x ? 0 : (tx - bar_x) / (8 * ts);
 							if (set_vol > 10) set_vol = 10;
 						}
+					} else if (ids[sel] == 10 || ids[sel] == 13) {
+						/* a choice: the left half of the value goes back */
+						if (tx >= bar_x - 8 * ts && tx < bar_x + bar_w / 2) left = 1; else right = 1;
 					} else {
 						activate = 1;
 					}
@@ -2086,6 +2117,7 @@ int DungeonPlay(char *fname)
 			game_paused = 1;
 		}
 		touch_gameplay = !game_paused && !map_enabled && !voluntary_exit;
+		touch_auto_button = (gfx_cfg.ap_button && touch_gameplay) ? (Autoplay_On() ? 2 : 1) : 0;
 		
 		if (can_move) {
 			
@@ -2269,7 +2301,7 @@ void HandleEvents()
 			} else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F10) {
 				/* autoplay on / off at any time */
 				Autoplay_Set(!Autoplay_On());
-				GFX_Toast(Autoplay_On() ? "Autoplay: on (F10 to take over)" : "Autoplay: off");
+				GFX_Toast(Autoplay_On() ? (ui_big ? "Autoplay: on (tap AUTO to take over)" : "Autoplay: on (F10 to take over)") : "Autoplay: off");
 				CancelVoluntaryExit();
 			} else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F9 && getenv("MERITOUS_TEST_SAVEKEY") && getenv("MERITOUS_SAVE")) {
 				/* test hook: save to the MERITOUS_SAVE file */

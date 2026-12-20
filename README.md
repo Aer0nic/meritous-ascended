@@ -114,8 +114,9 @@ The original game logic, balance and save files are unchanged.
     crystal device, collects the crystals and hearts, opens chests, and
     only goes as deep as its upgrades and artifacts allow. Before a boss
     it makes sure it is strong enough.
-  * Goal and tactics are saved (`autoplay_goal`, `autoplay_tactics` in
-    the config); autoplay itself always starts off.
+  * Goal, tactics and the AUTO touch button are saved (`autoplay_goal`,
+    `autoplay_tactics`, `autoplay_button` in the config); autoplay itself
+    always starts off.
 * **Crystal colour** (Options): psi crystals can be recoloured to make
   them easier to spot: Gold, Emerald, Ruby, Amethyst, Cyan, White or a
   cycling Rainbow. In those colours they glow brightly and light the floor
@@ -228,10 +229,12 @@ with the classic look. `MERITOUS_NO_GL=1` forces that mode.
 
 The `android/` folder builds an APK with the same game (randomizer, lighting,
 everything) for phones and tablets.
-Themes, ray tracing, 3D models, crystal colour and Quality of life are PC only
-for now: the Android options menu hides them. Autoplay works on phones too:
-Options → Autoplay... (from the title menu or the pause box) turns it on, and
-a tap on its status line at the top of the screen hands control back.
+The Android version has every option the PC version has (themes, ray tracing,
+3D models, crystal colour, Quality of life, Autoplay), except Fullscreen: a
+phone app is always full screen. Autoplay is turned on in Options →
+Autoplay... (from the title menu or the pause box), or with the AUTO touch
+button, which that menu can show or hide. A tap on AUTO or on the bot's status
+line at the top of the screen hands control back.
 
 To build:
 
@@ -245,7 +248,8 @@ To build:
   enhanced lights, shadows and bloom work on phones.
 * Touch controls: a floating stick on the left half of the screen (it appears
   where your thumb lands), PSI (hold to charge the circuit, release to fire)
-  and USE on the right, and MAP, pause (II) and help (?) buttons. The system
+  and USE on the right, and MAP, pause (II), help (?) and AUTO (autoplay)
+  buttons. Pinch with two fingers to zoom the view. The system
   Back gesture works as Escape (close the map, quit prompt).
 * Menus are drawn with double size text and can be tapped directly: the
   title menu, Options (tap a volume bar to set it), Controls, the quit prompt
@@ -292,7 +296,8 @@ saves screenshots, for checking rendering without touching the desktop:
 
 Entries are `frame:key:down(1)/up(0)`, `frame:shot` or `frame:quit`, and
 `frame:click:X*1000+Y` or `frame:tap:X*1000+Y` (a mouse click or a finger tap
-at a menu point; with `MERITOUS_TOUCH=1` the desktop shows the phone UI). A `g`
+at a menu point; with `MERITOUS_TOUCH=1` the desktop shows the phone UI), and
+`frame:pinch:D` (a two-finger pinch that ends D/1000 of the screen apart). A `g`
 prefix counts frames from the start of gameplay. `MERITOUS_SAVE=/path` uses a
 different save file, so tests never touch `SaveFile.sav`. Other test hooks:
 `MERITOUS_TEST_ROOM=n` (start in a room with at least n enemies),

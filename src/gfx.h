@@ -64,6 +64,7 @@ typedef struct {
 	int autoplay;    /* the autoplay bot is playing (not saved)            */
 	int ap_goal;     /* autoplay goal (AP_GOAL_*) and tactics (AP_*)       */
 	int ap_style;
+	int ap_button;   /* touch: an AUTO button toggles autoplay in play     */
 } GfxSettings;
 
 extern GfxSettings gfx_cfg;
@@ -89,6 +90,7 @@ void GFX_Classic43(int on);
 SDL_Surface *GFX_SnapshotWorld43();
 /* View zoom (- / = keys and the mouse wheel, handled in GFX_HandleEvent). */
 void  GFX_ZoomBy(float f);
+void  GFX_PinchZoom(float f);   /* touch pinch: only where zooming is allowed */
 void  GFX_SetZoomEnabled(int on);   /* the game turns it on during play */
 float GFX_Zoom();
 
