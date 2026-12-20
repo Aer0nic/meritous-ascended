@@ -228,8 +228,10 @@ with the classic look. `MERITOUS_NO_GL=1` forces that mode.
 
 The `android/` folder builds an APK with the same game (randomizer, lighting,
 everything) for phones and tablets.
-Themes, ray tracing, 3D models, crystal colour, Quality of life and Autoplay
-are PC only for now: the Android options menu hides them.
+Themes, ray tracing, 3D models, crystal colour and Quality of life are PC only
+for now: the Android options menu hides them. Autoplay works on phones too:
+Options → Autoplay... (from the title menu or the pause box) turns it on, and
+a tap on its status line at the top of the screen hands control back.
 
 To build:
 

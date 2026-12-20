@@ -34,6 +34,7 @@
 #include "rando.h"
 #include "gfx.h"
 #include "autoplay.h"
+#include "touch.h"
 
 /* ---- the game's state (levelblit.c, boss.c) ---- */
 extern int key_held[];
@@ -1241,6 +1242,28 @@ void Autoplay_DrawHUD()
 	char buf[160];
 	int w;
 	if (!ap_on) return;
+	if (ui_big) {
+		/* phones: a box at the top centre; tapping it hands control back */
+		char l2[96];
+		int bw2, bx2, by2 = 34;
+		snprintf(buf, sizeof(buf), "AUTOPLAY: %s", intent);
+		snprintf(l2, sizeof(l2), "%s | %s  -  tap to take over", ap_style_names[gfx_cfg.ap_style],
+			ap_goal_names[gfx_cfg.ap_goal]);
+		w = strlen(buf) > strlen(l2) ? strlen(buf) : strlen(l2);
+		bw2 = w * 8 + 20;
+		bx2 = (SCREEN_W - bw2) / 2;
+		DrawRect(bx2, by2, bw2, 30, 160);
+		DrawRect(bx2 + 2, by2 + 2, bw2 - 4, 26, 40);
+		draw_text(bx2 + (bw2 - strlen(buf) * 8) / 2, by2 + 5, buf, 255);
+		draw_text(bx2 + (bw2 - strlen(l2) * 8) / 2, by2 + 17, l2, 170);
+		Touch_MenuItem(5, bx2, by2, bw2, 30);
+		if (toast_goal[0]) {
+			w = strlen(toast_goal) * 8;
+			DrawRect((SCREEN_W - w - 8) / 2, by2 + 32, w + 8, 12, 0);
+			draw_text((SCREEN_W - w) / 2, by2 + 34, toast_goal, 200);
+		}
+		return;
+	}
 	snprintf(buf, sizeof(buf), "AUTOPLAY (F10)  %s | %s: %s", ap_style_names[gfx_cfg.ap_style],
 		ap_goal_names[gfx_cfg.ap_goal], intent);
 	w = strlen(buf) * 8;

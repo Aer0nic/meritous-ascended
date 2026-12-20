@@ -537,8 +537,10 @@ static void AutoplayScreen(SDL_Surface *bg)
 {
 	int n = 4;      /* autoplay, goal, tactics, back */
 	int sel = 0, done = 0, t = 0, i;
-	int bx = 140, bw = 360, row = 16;
-	int bh = 36 + n * row + 84, by = 196;
+	int ts = ui_big ? 2 : 1;                 /* phones: double size, tappable */
+	int bw = ui_big ? 600 : 360, row = ui_big ? 34 : 16;
+	int bx = (640 - bw) / 2;
+	int bh = 36 + n * row + 84 + (ui_big ? 10 : 0), by = ui_big ? (480 - bh) / 2 + 30 : 196;
 	char buf[60];
 	SDL_Event ev;
 
@@ -548,7 +550,17 @@ static void AutoplayScreen(SDL_Surface *bg)
 			int mx = 0;
 			if (GFX_HandleEvent(&ev)) continue;
 			if (ev.type == SDL_QUIT) done = 1;
-			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, &mx)) {
+			if (touch_menu_event && ev.type == touch_menu_event) {
+				/* a tap on a row: left half of the value steps back */
+				int tx = (int)(intptr_t)ev.user.data1;
+				if (ev.user.code >= 0 && ev.user.code < n) {
+					sel = ev.user.code;
+					act = 1;
+					if ((sel == 1 || sel == 2) && tx < bx + bw / 2 + 60) left = 1;
+				}
+				continue;
+			}
+			if (!ui_big && MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, &mx)) {
 				act = 1;
 				if ((sel == 1 || sel == 2) && mx < bx + bw - 110) left = 1;
 			}
@@ -575,23 +587,28 @@ static void AutoplayScreen(SDL_Surface *bg)
 		SDL_BlitSurface(bg, NULL, screen, NULL);
 		for (i = 0; i < 12; i++)
 			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
-		draw_text(bx + (bw - 8*8)/2, by - 18, "AUTOPLAY", 255);
+		draw_text_s(bx + (bw - 8*8*ts)/2, by - 18 - (ts - 1) * 2, "AUTOPLAY", 255, ts);
 		for (i = 0; i < n; i++) {
-			int y = by + 8 + i * row;
+			int y = by + 8 + (ts - 1) * 8 + i * row;
 			int col = i == sel ? 255 : 170;
 			static const char *labels[] = { "Autoplay", "Goal", "Tactics", "Back" };
-			draw_text(bx + 24, y, (char *)labels[i], col);
+			if (ui_big) {
+				if (i == sel) DrawRect(bx - 6, y - 7, bw + 12, row - 2, 40);
+				Touch_MenuItem(i, bx - 8, y - (row - 8 * ts) / 2, bw + 16, row);
+			}
+			draw_text_s(bx + 12 + 12 * ts, y, (char *)labels[i], col, ts);
 			buf[0] = 0;
 			if (i == 0) sprintf(buf, "%s", Autoplay_On() ? "<   On   >" : "<  Off   >");
 			if (i == 1) sprintf(buf, "< %s >", ap_goal_names[gfx_cfg.ap_goal]);
 			if (i == 2) sprintf(buf, "< %s >", ap_style_names[gfx_cfg.ap_style]);
-			if (buf[0]) draw_text(bx + bw - 16 - strlen(buf)*8, y, buf, col);
-			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+			if (buf[0]) draw_text_s(bx + bw - 16 - strlen(buf)*8*ts, y, buf, col, ts);
+			if (i == sel) draw_text_s(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40, ts);
 		}
 		{
 			const char *h1 = "", *h2 = "";
-			int hy = by + 8 + n * row + 12;
-			if (sel == 0) { h1 = "The bot plays for you. Press F10"; h2 = "at any time to take over or hand back"; }
+			int hy = by + 8 + (ts - 1) * 8 + n * row + 12;
+			if (sel == 0 && ui_big) { h1 = "The bot plays for you. Tap its status"; h2 = "line at the top to take over"; }
+			else if (sel == 0) { h1 = "The bot plays for you. Press F10"; h2 = "at any time to take over or hand back"; }
 			if (sel == 1) { h1 = ap_goal_help[gfx_cfg.ap_goal]; h2 = "then it goes on to finish the game"; }
 			if (sel == 2) { h1 = ap_style_help[gfx_cfg.ap_style][0]; h2 = ap_style_help[gfx_cfg.ap_style][1]; }
 			draw_text(bx + (bw - strlen(h1)*8)/2, hy, (char *)h1, 160);
@@ -807,7 +824,7 @@ void OptionsScreen(SDL_Surface *bg)
 	for (i = 0; i < 16; i++) {
 #ifdef __ANDROID__
 		if (order[i] == 5) continue;      /* always full screen on a phone */
-		if (order[i] >= 10) continue;     /* PC only for now */
+		if (order[i] >= 10 && order[i] != 15) continue;     /* PC only for now (not Autoplay) */
 #endif
 		ids[n_items++] = order[i];
 	}
@@ -2052,6 +2069,11 @@ int DungeonPlay(char *fname)
 			if (voluntary_exit && menu_tap == 1) enter_pressed = 1;
 			else if (voluntary_exit && menu_tap == 2) { voluntary_exit = 0; game_paused = 0; }
 			else if (menu_tap == 3 && game_paused && !map_enabled && !voluntary_exit) game_paused = 0;
+			else if (menu_tap == 5 && Autoplay_On() && !game_paused && !voluntary_exit) {
+				/* phones: a tap on the autoplay status line hands control back */
+				Autoplay_Set(0);
+				GFX_Toast("Autoplay: off");
+			}
 			else if (menu_tap == 4 && game_paused && !map_enabled && !voluntary_exit) {
 				/* phones: options from the pause box; back to the pause box after */
 				menu_tap = -1;
