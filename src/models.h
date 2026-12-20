@@ -33,6 +33,10 @@ void MDL_BossBlob(float x, float y, float r, float z);
    floating above the walls: a ring around the player and beaded arrows
    toward the targets (angles in radians, as CompassTargets gives them). */
 void MDL_Compass(float x, float y, int has1, float d1, int has2, float d2);
+/* The reflect shield as a 3D psionic barrier around (x, y): a lattice dome
+   that thins out and breaks up as hp drops, plus an orbiting ring for each
+   layer above 15. */
+void MDL_Shield(float x, float y, int hp, int maxhp, int recovering);
 void MDL_BossCore(int boss, float x, float y, float r);
 
 #endif

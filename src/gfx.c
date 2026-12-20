@@ -1482,7 +1482,10 @@ void GFX_LoadConfig()
 		else if (!strcmp(key, "raytracing")) gfx_cfg.raytrace = val;
 		else if (!strcmp(key, "models_3d")) gfx_cfg.models = val;
 		else if (!strcmp(key, "zoom")) gfx_cfg.zoom = val;
-		else if (!strcmp(key, "models_3d_parts")) gfx_cfg.models_off = ~val & M3D_ALL;
+		/* old key (before the shield part): only knows the first 7 parts */
+		else if (!strcmp(key, "models_3d_parts")) gfx_cfg.models_off = ~val & 127;
+		else if (!strcmp(key, "models_3d_off")) gfx_cfg.models_off = val & M3D_ALL;
+		else if (!strcmp(key, "psi_pull")) gfx_cfg.psi_pull = val ? 1 : 0;
 		else if (!strcmp(key, "crystal_colour")) gfx_cfg.gem_col = (val >= 0 && val < GEM_COLOURS) ? val : 0;
 	}
 	if (gfx_cfg.theme < 0 || gfx_cfg.theme >= THEME_COUNT) gfx_cfg.theme = 0;
@@ -1510,7 +1513,8 @@ void GFX_SaveConfig()
 	fprintf(f, "models_3d = %d\n", gfx_cfg.models);
 	fprintf(f, "zoom = %d\n", gfx_cfg.zoom > 0 ? gfx_cfg.zoom : 100);
 	fprintf(f, "crystal_colour = %d\n", gfx_cfg.gem_col);
-	fprintf(f, "models_3d_parts = %d\n", ~gfx_cfg.models_off & M3D_ALL);
+	fprintf(f, "models_3d_off = %d\n", gfx_cfg.models_off & M3D_ALL);
+	fprintf(f, "psi_pull = %d\n", gfx_cfg.psi_pull);
 	Input_WriteCfg(f);
 	fclose(f);
 }

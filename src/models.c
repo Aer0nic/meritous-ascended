@@ -835,6 +835,103 @@ void MDL_Compass(float x, float y, int has1, float d1, int has2, float d2)
 	GFX_PartNoShadow(0);
 }
 
+/* a glowing bar from a to b */
+static void Bar(const float *a, const float *b, float th, Mat m)
+{
+	float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+	float h = sqrtf(dx * dx + dy * dy), len = sqrtf(h * h + dz * dz);
+	if (len < 0.01f) return;
+	Part(PRIM_BOX, XMul(XT((a[0] + b[0]) * 0.5f, (a[1] + b[1]) * 0.5f, (a[2] + b[2]) * 0.5f),
+		XMul(XRz(atan2f(dy, dx)), XMul(XRy(-atan2f(dz, h)), XS(len * 0.5f + th * 0.5f, th, th)))), m);
+}
+
+static float Hash1(int n)
+{
+	n = (n << 13) ^ n;
+	return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 2147483647.0f;
+}
+
+void MDL_Shield(float x, float y, int hp, int maxhp, int recovering)
+{
+	const int NA = 12, NL = 4;          /* lattice: around, up */
+	float t = mdl_time;
+	int s_size = hp > 15 ? 15 : hp, belts = hp > 15 ? hp - 15 : 0;
+	float k = maxhp > 0 ? (float)hp / maxhp : 0;
+	float R = 20 + s_size * 0.9f;       /* the barrier grows with its strength */
+	float spin = t * 0.012f;
+	float pts[5][14][3];
+	int i, j;
+	GFX_PartNoShadow(1);
+	/* lattice points on a squashed dome; rows alternate (a hex-like mesh) */
+	for (j = 0; j <= NL; j++) {
+		float ph = j * (1.3f / NL);
+		float rr = R * cosf(ph), z = 2 + (R + 14) * sinf(ph);
+		for (i = 0; i < NA; i++) {
+			float a = (i + (j & 1) * 0.5f) * 6.2831853f / NA + spin;
+			pts[j][i][0] = x + cosf(a) * rr;
+			pts[j][i][1] = y + sinf(a) * rr;
+			pts[j][i][2] = z;
+		}
+	}
+	for (j = 0; j <= NL; j++) {
+		for (i = 0; i < NA; i++) {
+			int id = j * 31 + i;
+			/* an energy wave climbs the dome; weak shields show gaps */
+			float wave = 0.5f + 0.5f * sinf(t * 0.18f - j * 1.1f + i * 0.45f);
+			float e = (0.15f + 0.4f * wave * wave) * (0.5f + 0.5f * k);
+			float th = 0.3f + 0.02f * s_size;
+			Mat m;
+			if (Hash1(id) > k + 0.35f) continue;
+			if (recovering && Hash1(id * 7 + (int)(t * 0.5f)) < 0.25f) e *= 0.2f;
+			m = MT(0.7f, 0.45f + 0.25f * wave, 0.7f, 1.0f, e, 0.4f);
+			/* ring edge, and the two edges up to the next row */
+			if (j < NL) Bar(pts[j][i], pts[j][(i + 1) % NA], th, m);
+			if (j < NL) {
+				Bar(pts[j][i], pts[j + 1][i], th * 0.8f, m);
+				Bar(pts[j][i], pts[j + 1][(i + NA - (j & 1 ? 0 : 1)) % NA], th * 0.8f, m);
+			}
+			/* bright nodes where the lattice meets */
+			if (j > 0 && wave > 0.7f) Part(PRIM_SPHERE, XMul(XT(pts[j][i][0], pts[j][i][1], pts[j][i][2]), XS1(th * 1.6f)),
+				MT(1.0f, 0.9f, 0.95f, 1.0f, e * 2.0f, 0.4f));
+		}
+	}
+	/* the base ring where the barrier meets the floor */
+	{
+		Mat base = MT(0.8f, 0.5f, 0.8f, 1.0f, 0.15f + 0.2f * k, 0.3f);
+		int n = 28;
+		for (i = 0; i < n; i++) {
+			float a0 = i * 6.2831853f / n + spin, a1 = (i + 1) * 6.2831853f / n + spin;
+			float p0[3] = { x + cosf(a0) * (R + 1), y + sinf(a0) * (R + 1), 0.6f };
+			float p1[3] = { x + cosf(a1) * (R + 1), y + sinf(a1) * (R + 1), 0.6f };
+			if (i % 4 == 3) continue;
+			Bar(p0, p1, 0.5f, base);
+		}
+	}
+	/* extra layers: tilted rings orbiting the barrier like a gyroscope */
+	for (j = 0; j < belts; j++) {
+		float rr = R + 3 + j * 1.7f;
+		float tilt = 0.08f + 0.2f * Hash1(j * 13 + 5);
+		float yaw = Hash1(j * 7 + 1) * 6.2831853f + t * 0.01f * (j & 1 ? 1 : -1);
+		float rot = t * (0.03f + 0.01f * (j % 3)) * (j & 1 ? -1 : 1);
+		float cz = 3 + (j % 5) * 1.5f;
+		int n = 18;
+		Mat m = MT(0.8f, j & 1 ? 0.75f : 0.45f, j & 1 ? 0.55f : 0.85f, 1.0f, 0.12f + 0.08f * sinf(t * 0.1f + j), 0.4f);
+		float prev[3], first[3];
+		for (i = 0; i <= n; i++) {
+			float a = i * 6.2831853f / n + rot;
+			/* circle in its own plane, tilted about x, then turned */
+			float lx = cosf(a) * rr, ly = sinf(a) * rr * cosf(tilt), lz = sinf(a) * rr * sinf(tilt);
+			float p[3] = { x + lx * cosf(yaw) - ly * sinf(yaw), y + lx * sinf(yaw) + ly * cosf(yaw), cz + lz * 0.5f };
+			if (p[2] < 0.5f) p[2] = 0.5f;
+			if (i == 0) memcpy(first, p, sizeof(p));
+			else if (i % 3 != 0) Bar(prev, p, 0.25f, m);   /* dashed */
+			memcpy(prev, p, sizeof(p));
+		}
+		(void)first;
+	}
+	GFX_PartNoShadow(0);
+}
+
 void MDL_BossBlob(float x, float y, float r, float z)
 {
 	Part(PRIM_SPHERE, XMul(XT(x, y + r * 0.3f, z + r * 0.45f), XS(r, r, r * 0.75f)), Goo(0.06f));

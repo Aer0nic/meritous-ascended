@@ -1,3 +1,4 @@
+#include <string.h>
 //
 //   demon.c
 //
@@ -94,6 +95,11 @@ struct enemy {
 	int dying;
 	
 	struct RoomConnection *m_exit;
+
+	/* enhanced graphics: where it is drawn, gliding between its 5 pixel
+	   movement steps (gameplay still uses x, y) */
+	float rx, ry;
+	int r_ok;
 };
 
 // shot
@@ -141,6 +147,8 @@ struct diamond {
 	struct diamond *prv_in_room;
 	int value;
 	int delete_me;
+	float sx, sy;        /* sub-pixel movement (psi pull / blow) */
+	float vx, vy;        /* blown away by a circuit release */
 };
 
 struct enemyloc {
@@ -452,7 +460,9 @@ SDL_Surface *enemy_sprites[10];
 
 struct enemy * AllocateEnemy()
 {
-	return malloc(sizeof(struct enemy));
+	struct enemy *e = malloc(sizeof(struct enemy));
+	if (e) memset(e, 0, sizeof(struct enemy));
+	return e;
 }
 
 struct bullet * AllocateBullet()
@@ -462,7 +472,75 @@ struct bullet * AllocateBullet()
 
 struct diamond * AllocateGem()
 {
-	return malloc(sizeof(struct diamond));
+	struct diamond *g = malloc(sizeof(struct diamond));
+	if (g) memset(g, 0, sizeof(struct diamond));
+	return g;
+}
+
+/* ---- Psi Pull (Options -> Quality of life) ----
+   While the circuit charges above 5.0, nearby crystals drift toward the
+   player; every 3.5 above that pulls harder and from further away. On
+   release, crystals still in the field are blown a short way off. Off once
+   the player owns the Crystal gatherer artifact (artifacts[7], a magnet). */
+extern int circuit_release;
+static int PsiPullLevel(int charge)
+{
+	int l;
+	if (!gfx_cfg.psi_pull || artifacts[7] || charge < 500) return 0;
+	l = 1 + (charge - 500) / 350;
+	return l > 10 ? 10 : l;
+}
+
+static int PsiPullRadiusFor(int level)
+{
+	return level ? 70 + 30 * level : 0;
+}
+
+/* the radius of the pull field right now, 0 if none (for drawing it) */
+int PsiPullRadius()
+{
+	if (magic_circuit <= 0 || player_dying || circuit_release) return 0;
+	return PsiPullRadiusFor(PsiPullLevel(magic_circuit));
+}
+
+static void GemNudge(struct diamond *g, float dx, float dy)
+{
+	int ix, iy, x0, y0, x1, y1;
+	Room *r = &rooms[g->room];
+	g->sx += dx;
+	g->sy += dy;
+	ix = (int)g->sx;
+	iy = (int)g->sy;
+	g->sx -= ix;
+	g->sy -= iy;
+	g->x += ix;
+	g->y += iy;
+	/* stay inside the room */
+	x0 = r->x * 32 + 32 + 8; x1 = (r->x + r->w - 1) * 32 - 8;
+	y0 = r->y * 32 + 32 + 8; y1 = (r->y + r->h - 1) * 32 - 8;
+	if (g->x < x0) { g->x = x0; g->vx = 0; }
+	if (g->x > x1) { g->x = x1; g->vx = 0; }
+	if (g->y < y0) { g->y = y0; g->vy = 0; }
+	if (g->y > y1) { g->y = y1; g->vy = 0; }
+}
+
+/* called when the circuit is released with this much charge */
+void PsiPullRelease(int charge)
+{
+	int level = PsiPullLevel(charge), rad;
+	struct diamond *g;
+	float px = player_x + 8, py = player_y + 12;
+	if (!level) return;
+	rad = PsiPullRadiusFor(level) + 24;
+	for (g = room_gems[player_room]; g != NULL; g = g->next_in_room) {
+		float dx = g->x - px, dy = g->y - py, d = sqrtf(dx * dx + dy * dy);
+		float v;
+		if (g->delete_me || g->room != player_room || d > rad) continue;
+		if (d < 1) { dx = 1; dy = 0; d = 1; }
+		v = 3.5f + level * 0.35f;       /* about 25 to 50 pixels in all */
+		g->vx = dx / d * v;
+		g->vy = dy / d * v;
+	}
 }
 
 struct enemy *CreateEnemy(int enemy_x, int enemy_y, int enemy_room)
@@ -1768,6 +1846,18 @@ void DrawEnemy(struct enemy *e, SDL_Surface *scr)
 	static SDL_Surface *teleflash = NULL;
 	
 	if (e->delete_me) return;
+	if (e->r_ok && e->active && gfx_cfg.enhanced && !GFX_IsClassic43() &&
+	    (e->x != (int)e->rx || e->y != (int)e->ry)) {
+		/* draw at the smoothed position */
+		int ox = e->x, oy = e->y;
+		e->r_ok = 0;
+		e->x = (int)floorf(e->rx + 0.5f);
+		e->y = (int)floorf(e->ry + 0.5f);
+		DrawEnemy(e, scr);
+		e->x = ox; e->y = oy;
+		e->r_ok = 1;
+		return;
+	}
 	draw_pos.x = e->x - e->image->h/2/e->lives - scroll_x;
 	draw_pos.y = e->y - e->image->h/2/e->lives - scroll_y;
 
@@ -2309,6 +2399,23 @@ void DrawEntities()
 	}
 }
 
+/* enhanced graphics: glide the drawn position toward the real one at the
+   enemy's own pace (it really moves 5 pixels every `speed` frames) */
+static void SmoothEnemy(struct enemy *e)
+{
+	float dx = e->x - e->rx, dy = e->y - e->ry, d = sqrtf(dx * dx + dy * dy);
+	float step;
+	if (!e->r_ok || d > 24 || e->teleport_v > 0 || e->dying) {
+		e->rx = e->x; e->ry = e->y; e->r_ok = 1;
+		return;
+	}
+	if (d < 0.01f) return;
+	step = 5.0f / (e->speed > 0 ? e->speed : 1) * 1.1f + d * 0.06f;
+	if (step >= d) { e->rx = e->x; e->ry = e->y; return; }
+	e->rx += dx / d * step;
+	e->ry += dy / d * step;
+}
+
 void MoveEntities()
 {
 	struct enemy *t;
@@ -2323,6 +2430,24 @@ void MoveEntities()
 		g = room_gems[player_room];
 		while (g != NULL) {
 			if ((g->room == player_room)&&(g->delete_me == 0)) {
+				if (g->vx != 0 || g->vy != 0) {
+					/* blown away: slide out and slow down */
+					GemNudge(g, g->vx, g->vy);
+					g->vx *= 0.86f; g->vy *= 0.86f;
+					if (fabsf(g->vx) + fabsf(g->vy) < 0.15f) g->vx = g->vy = 0;
+				} else if (magic_circuit > 0 && !circuit_release) {
+					int level = PsiPullLevel(magic_circuit);
+					if (level) {
+						float rad = PsiPullRadiusFor(level);
+						float dx = player_x + 8 - g->x, dy = player_y + 12 - g->y;
+						float d = sqrtf(dx * dx + dy * dy);
+						if (d < rad && d > 1) {
+							/* slow at the edge of the field, faster near the player */
+							float sp = (0.25f + 0.22f * level) * (1.6f - d / rad);
+							GemNudge(g, dx / d * sp, dy / d * sp);
+						}
+					}
+				}
 				if (artifacts[7]) {
 					g->x += (player_x+4 - g->x)/10;
 					g->y += (player_y+12 - g->y)/10;
@@ -2368,8 +2493,10 @@ void MoveEntities()
 	t = active_stack;
 	while (t != NULL) {
 		if (!t->delete_me) {
-			if ((rooms[t->room].room_type != 3) || (t->room == player_room))
+			if ((rooms[t->room].room_type != 3) || (t->room == player_room)) {
 				MoveEnemy(t);
+				SmoothEnemy(t);
+			}
 		}
 		t = t->next_active;
 	}

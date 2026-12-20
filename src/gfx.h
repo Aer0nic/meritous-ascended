@@ -60,6 +60,7 @@ typedef struct {
 	int zoom;        /* game view zoom in percent (- / = / mouse wheel)    */
 	int gem_col;     /* psi crystal colour (GFX_GemColour), 0 = original   */
 	int models_off;  /* M3D_* parts left as sprites while 3D models are on */
+	int psi_pull;    /* QoL: charging the circuit pulls in nearby crystals */
 } GfxSettings;
 
 extern GfxSettings gfx_cfg;
@@ -159,8 +160,9 @@ int  GFX_ModelsActive();        /* 3D models / walls replace the sprites   */
 #define M3D_CRYSTALS 16
 #define M3D_OBJECTS  32
 #define M3D_COMPASS  64
-#define M3D_PARTS     7
-#define M3D_ALL     127
+#define M3D_SHIELD  128
+#define M3D_PARTS     8
+#define M3D_ALL     255
 /* 3D on (and not in the classic 4:3 view) and this part shown as a model */
 int  GFX_Model3D(int part);
 /* window (mouse) coordinates -> UI layer coordinates (640x480 in menus) */

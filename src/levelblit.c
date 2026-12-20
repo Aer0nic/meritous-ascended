@@ -94,6 +94,9 @@ void draw_text_s(int x, int y, const char *str, Uint8 tcol, int s);
 unsigned char font_data[128][8][8];
 
 void DrawShield();
+static void DrawPsiPull();
+int PsiPullRadius();          /* demon.c */
+void PsiPullRelease(int charge);
 
 int key_held[10] = {0};
 int game_running = 1;
@@ -528,10 +531,81 @@ static int MenuMouse(SDL_Event *ev, int x0, int x1, int y0, int row_h, int n, in
 	return ev->type == SDL_MOUSEBUTTONDOWN;
 }
 
+/* Options -> Quality of life */
+static void QoLScreen(SDL_Surface *bg)
+{
+	static const char *names[] = { "Psi Pull" };
+	static const char *helps[][2] = {
+		{ "Charging past 5.0 pulls in crystals,", "releasing blows the rest away" },
+	};
+	int nq = 1, n = nq + 1;
+	int sel = 0, done = 0, t = 0, i;
+	int bx = 160, bw = 320, row = 16;
+	int bh = 36 + n * row + 68, by = 200;
+	char buf[40];
+	SDL_Event ev;
+
+	while (!done) {
+		int act = 0;
+		while (SDL_PollEvent(&ev)) {
+			if (GFX_HandleEvent(&ev)) continue;
+			if (ev.type == SDL_QUIT) done = 1;
+			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, NULL)) act = 1;
+			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+				switch (ev.key.keysym.sym) {
+					case SDLK_UP: case SDLK_w: sel = (sel + n - 1) % n; break;
+					case SDLK_DOWN: case SDLK_s: sel = (sel + 1) % n; break;
+					case SDLK_LEFT: case SDLK_a: case SDLK_RIGHT: case SDLK_d:
+						if (sel < nq) act = 1;
+						break;
+					case SDLK_RETURN: case SDLK_SPACE: act = 1; break;
+					case SDLK_ESCAPE: done = 1; break;
+					default: break;
+				}
+			}
+		}
+		if (act) {
+			if (sel == 0) gfx_cfg.psi_pull ^= 1;
+			else done = 1;
+			GFX_SaveConfig();
+		}
+
+		SDL_BlitSurface(bg, NULL, screen, NULL);
+		for (i = 0; i < 12; i++)
+			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
+		draw_text(bx + (bw - 14*8)/2, by - 18, "QUALITY OF LIFE", 255);
+		for (i = 0; i < n; i++) {
+			int y = by + 8 + i * row;
+			int col = i == sel ? 255 : 170;
+			draw_text(bx + 24, y, (char *)(i < nq ? names[i] : "Back"), col);
+			if (i == 0) {
+				sprintf(buf, "%s", gfx_cfg.psi_pull ? "<   On   >" : "<  Off   >");
+				draw_text(bx + bw - 24 - strlen(buf)*8, y, buf, col);
+			}
+			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+		}
+		if (sel < nq) {
+			int k;
+			for (k = 0; k < 2; k++)
+				draw_text(bx + (bw - strlen(helps[sel][k])*8)/2, by + 8 + n * row + 12 + k * 12, (char *)helps[sel][k], 160);
+			if (sel == 0) {
+				const char *m = artifacts[7] ? "Inactive: you have Crystal gatherer" : "Off once you have Crystal gatherer";
+				draw_text(bx + (bw - strlen(m)*8)/2, by + 8 + n * row + 40, (char *)m, 110);
+			}
+		}
+		FX_TitleUpdate();
+		FX_SubmitTitle();
+		VideoUpdate();
+		EndCycle(20);
+		t++;
+	}
+	ClearInput();
+}
+
 /* Options -> 3D models: the master switch and which parts are 3D */
 static void ModelsScreen(SDL_Surface *bg)
 {
-	static const char *names[M3D_PARTS] = { "Walls", "Player", "Monsters", "Bosses", "Psi crystals", "Objects", "Compass overlay" };
+	static const char *names[M3D_PARTS] = { "Walls", "Player", "Monsters", "Bosses", "Psi crystals", "Objects", "Compass overlay", "Psi shield" };
 	static const char *helps[M3D_PARTS] = {
 		"Off: flat walls, they still cast shadows",
 		"Merit on the psi disc",
@@ -539,7 +613,8 @@ static void ModelsScreen(SDL_Surface *bg)
 		"The three guardians and the final foe",
 		"Crystals dropped by monsters",
 		"Chests, checkpoints, save points, compass...",
-		"Rings and arrows when standing on a compass"
+		"Rings and arrows when standing on a compass",
+		"The reflect shield as a psionic barrier"
 	};
 	int n = M3D_PARTS + 2;      /* master, parts, back */
 	int sel = 0, done = 0, t = 0, i;
@@ -620,10 +695,10 @@ void OptionsScreen(SDL_Surface *bg)
 	char buf[80];
 	/* option numbers (ids): 0 music, 1 sound, 2 graphics, 3 effects,
 	   4 widescreen, 5 fullscreen, 6 scanlines, 7 vsync, 8 controls, 9 back,
-	   10 theme, 11 ray tracing, 12 3D models, 13 crystal colour */
-	char *labels[14] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
-		"Theme", "Ray tracing", "3D models", "Crystal colour"};
-	char *help[14] = {
+	   10 theme, 11 ray tracing, 12 3D models, 13 crystal colour, 14 QoL */
+	char *labels[15] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
+		"Theme", "Ray tracing", "3D models", "Crystal colour", "Quality of life..."};
+	char *help[15] = {
 		"Left / right to adjust",
 		"Left / right to adjust",
 		"Enhanced: dynamic lights, soft shadows, bloom",
@@ -637,10 +712,11 @@ void OptionsScreen(SDL_Surface *bg)
 		"",
 		"Ray traced bounce light and reflections",
 		"Enter: choose which things are 3D",
-		"Make psi crystals easier to spot"
+		"Make psi crystals easier to spot",
+		"Gameplay helpers such as Psi Pull"
 	};
-	static const int order[14] = { 0, 1, 2, 10, 11, 12, 13, 3, 4, 5, 6, 7, 8, 9 };
-	int ids[14];          /* rows shown -> option number above */
+	static const int order[15] = { 0, 1, 2, 10, 11, 12, 13, 14, 3, 4, 5, 6, 7, 8, 9 };
+	int ids[15];          /* rows shown -> option number above */
 	SDL_Event ev;
 	int i, val;
 	/* layout: normal, or double size text with tall rows on phones */
@@ -650,7 +726,7 @@ void OptionsScreen(SDL_Surface *bg)
 	int bx, by, bh;
 	int bar_x = 0, bar_w = 12 * 8 * ts;
 
-	for (i = 0; i < 14; i++) {
+	for (i = 0; i < 15; i++) {
 #ifdef __ANDROID__
 		if (order[i] == 5) continue;      /* always full screen on a phone */
 		if (order[i] >= 10) continue;     /* PC only for now */
@@ -737,6 +813,9 @@ void OptionsScreen(SDL_Surface *bg)
 					if (!gfx_cfg.enhanced) break;
 					if (activate) { ClearInput(); ModelsScreen(bg); }
 					else gfx_cfg.models ^= 1;
+					break;
+				case 14:
+					if (activate) { ClearInput(); QoLScreen(bg); }
 					break;
 				case 13:
 					if (left) gfx_cfg.gem_col = (gfx_cfg.gem_col + GEM_COLOURS - 1) % GEM_COLOURS;
@@ -1376,6 +1455,13 @@ int DungeonPlay(char *fname)
 			}
 		}
 	}
+	/* test hooks: MERITOUS_TEST_SHIELD=n gives an n layer reflect shield
+	   (full); MERITOUS_TEST_CIRCUIT=n sets the circuit fill rate (and so its size) */
+	if (getenv("MERITOUS_TEST_SHIELD")) {
+		player_shield = atoi(getenv("MERITOUS_TEST_SHIELD"));
+		shield_hp = player_shield;
+	}
+	if (getenv("MERITOUS_TEST_CIRCUIT")) circuit_fillrate = atoi(getenv("MERITOUS_TEST_CIRCUIT"));
 	/* test hook: MERITOUS_TEST_COMPASS=1 starts next to a compass tile
 	   (=2: on it) */
 	if (getenv("MERITOUS_TEST_COMPASS")) {
@@ -1409,6 +1495,17 @@ int DungeonPlay(char *fname)
 				player_y = rooms[r].y * 32 + rooms[r].h * 16;
 				break;
 			}
+		}
+	}
+
+	/* test hook: MERITOUS_TEST_CRYSTALS=n scatters n crystals around the player */
+	if (getenv("MERITOUS_TEST_CRYSTALS")) {
+		int k, n = atoi(getenv("MERITOUS_TEST_CRYSTALS"));
+		void SCreateGem(int x, int y, int r, int v);
+		srand(7);
+		for (k = 0; k < n; k++) {
+			float a = k * 2.39996f, d = 40 + (k * 37) % 260;
+			SCreateGem(player_x + 8 + cosf(a) * d, player_y + 12 + sinf(a) * d, GetRoom((player_x + 8) / 32, (player_y + 12) / 32), 5);
 		}
 	}
 
@@ -1532,6 +1629,7 @@ int DungeonPlay(char *fname)
 				/* the player is a cloud of light right now (fx.c) */
 			} else if (player_dying == 0) {
 				GFX_SetLayer(LAYER_EMISSIVE);
+				DrawPsiPull();
 				DrawShield();
 				
 				if (magic_circuit > 0) {
@@ -2687,6 +2785,7 @@ void ReleaseCircuit()
 	}
 	
 	SND_CircuitRelease(release_str);
+	PsiPullRelease(magic_circuit);
 	magic_circuit *= -1;
 }
 
@@ -2749,6 +2848,60 @@ void DrawCircleEx(int x, int y, int r, int r2, unsigned char c)
 	}
 }
 
+/* the psi pull field: faint rings drifting in toward the player */
+static void DrawPsiPull()
+{
+	static int t = 0;
+	int rad = PsiPullRadius(), k;
+	t++;
+	if (!rad) return;
+	for (k = 0; k < 2; k++) {
+		float f = 1.0f - fmodf(t / 60.0f + k * 0.5f, 1.0f);
+		int r = (int)(rad * f);
+		if (r < 30) continue;
+		DrawCircleEx(WORLD_W/2, WORLD_H/2, r + 1, r, (Uint8)(120 + 90 * (1.0f - f)));
+	}
+	DrawCircleEx(WORLD_W/2, WORLD_H/2, rad + 1, rad, 150);
+}
+
+/* enhanced 2D shield: a shimmering psionic barrier with a bright rim, a
+   lattice that flows around it, and dashed orbiting layers */
+static void DrawShield2D(int t, int s_size, int belts, float hpk, int hurt)
+{
+	int cx = WORLD_W/2, cy = WORLD_H/2;
+	int ro = 28 + s_size, ri = 28 - s_size, x, y, i;
+	float tt = t * 0.08f;
+	if (ri < 3) ri = 3;
+	for (y = -ro; y <= ro; y++) {
+		for (x = -ro; x <= ro; x++) {
+			float d2 = (float)(x * x + y * y), d, a, u, rim, lat, v;
+			if (d2 > ro * ro || d2 < ri * ri) continue;
+			d = sqrtf(d2);
+			a = atan2f((float)y, (float)x);
+			u = (d - ri) / (float)(ro - ri + 1);          /* 0 inside .. 1 outside */
+			rim = powf(fabsf(u * 2 - 1), 6.0f);           /* bright edges */
+			/* hex-like lattice: two crossed spiral bands */
+			lat = sinf(a * 9 + d * 0.35f - tt) * sinf(a * 9 - d * 0.35f + tt * 0.7f);
+			lat = lat > 0.55f ? 1.0f : 0.0f;
+			v = 0.18f + rim * 0.7f + lat * 0.45f;
+			v *= 0.55f + 0.45f * hpk;
+			if (hurt && ((x * 7 + y * 13 + t) % 5 == 0)) v *= 0.3f;   /* flicker while recovering */
+			if (v < 0.22f) continue;
+			if (v > 1) v = 1;
+			DrawRect(cx + x, cy + y, 1, 1, (Uint8)(60 + v * 195));
+		}
+	}
+	for (i = 0; i < belts; i++) {
+		int bpos = 13 + (30 * (i+1) / (belts+1)), n = (int)(bpos * 6.2831853f);
+		float dir = (i & 1) ? 1.0f : -1.0f;
+		for (x = 0; x < n; x++) {
+			float a = x * 6.2831853f / n;
+			if (sinf(a * 6 + dir * tt * (1 + i * 0.1f)) < -0.2f) continue;
+			DrawRect(cx + (int)(cosf(a) * bpos), cy + (int)(sinf(a) * bpos), 1, 1, (Uint8)(150 + ((i + t) % 6) * 17));
+		}
+	}
+}
+
 void DrawShield()
 {
 	static int t=0;
@@ -2764,6 +2917,15 @@ void DrawShield()
 	if (s_size > 15) {
 		belts = s_size - 15;
 		s_size = 15;
+	}
+	if (GFX_Model3D(M3D_SHIELD)) {
+		MDL_Shield(player_x + PLAYERW/2, player_y + PLAYERH/2 + 8, shield_hp, player_shield,
+			shield_hp < player_shield);
+		return;
+	}
+	if (gfx_cfg.enhanced && !GFX_IsClassic43()) {
+		DrawShield2D(t, s_size, belts, (float)shield_hp / player_shield, shield_hp < player_shield);
+		return;
 	}
 	DrawCircleEx(WORLD_W/2, WORLD_H/2, 28+s_size, 28-s_size, 128 + (shield_hp*127/player_shield) - (50*(shield_hp<player_shield) + shield_recover) - 45 + ((t%4)*15));
 	

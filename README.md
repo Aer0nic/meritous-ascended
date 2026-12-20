@@ -50,9 +50,10 @@ The original game logic, balance and save files are unchanged.
   same lights, through a deferred renderer with shadows traced through a
   height field. Select 3D models in Options and press Enter (or click it)
   to choose which parts are 3D: walls, player, monsters, bosses, psi
-  crystals, objects and the compass overlay. Parts turned off are drawn
-  as animated sprites. Flat walls use their original tile art and still
-  cast shadows. Saved as `models_3d_parts` (a bit mask, 127 = all).
+  crystals, objects, the compass overlay and the psi shield. Parts turned
+  off are drawn as animated sprites. Flat walls use their original tile
+  art and still cast shadows. Saved as `models_3d_off` (a bit mask of the
+  parts turned off).
   The models follow the lore:
   * Merit is a hooded psi user riding a glowing psi disc. He sways and banks
     into turns, his legs and arms swing as he moves, and his robe trails
@@ -71,6 +72,21 @@ The original game logic, balance and save files are unchanged.
     your current goal. Standing on it shows the compass overlay as glowing
     3D rings and beaded arrows floating above the walls, so nothing hides
     it.
+* **Smooth monsters** (enhanced): monsters really move in 5 pixel hops;
+  they are now drawn gliding between them. Gameplay is unchanged.
+* **Psionic barrier shield** (enhanced): the reflect shield is a shimmering
+  energy barrier with a flowing lattice and dashed orbiting layers. With 3D
+  models it is a 3D lattice dome around Merit, with an energy wave climbing
+  it; it thins out and breaks up as it weakens, flickers while recovering,
+  and each layer above 15 adds a ring orbiting it. Options -> 3D models ->
+  Psi shield turns the 3D version off.
+* **Quality of life** (Options -> Quality of life...):
+  * **Psi Pull** (off by default; `psi_pull` in the config): while the
+    circuit charges above 5.0, nearby psi crystals drift toward you. Every
+    3.5 above that pulls harder and from further away (faint rings show
+    the field). When you release the circuit, crystals still in the field
+    are blown a short way off. It switches itself off once you have the
+    Crystal gatherer artifact.
 * **Crystal colour** (Options): psi crystals can be recoloured to make
   them easier to spot: Gold, Emerald, Ruby, Amethyst, Cyan, White or a
   cycling Rainbow. In those colours they glow brightly and light the floor
@@ -136,7 +152,7 @@ The original game logic, balance and save files are unchanged.
   work in menus, and Escape is fixed (quit prompt / back). In-game prompts
   show the key you've bound ("Press E to open the storage chest").
 * **Options menu** on the title screen, or press O during play: music volume, sound volume, graphics
-  (classic / enhanced), theme, ray tracing, 3D models, crystal colour, effects, widescreen, fullscreen, scanlines, v-sync,
+  (classic / enhanced), theme, ray tracing, 3D models, crystal colour, quality of life, effects, widescreen, fullscreen, scanlines, v-sync,
   controls. The mouse works in it too: point at a row and click. Settings
   are saved to `meritous.cfg`.
 
@@ -250,6 +266,9 @@ with crystals), `MERITOUS_DEBUG_RANDO=1` (print the randomizer pools and
 rewards), `MERITOUS_TEST_SAVEKEY=1` (F9 saves to `MERITOUS_SAVE`),
 `MERITOUS_TEST_EXPLORE=n` (mark the n nearest rooms explored, for the map),
 `MERITOUS_TEST_COMPASS=1` (start next to a compass tile; `=2` on it),
+`MERITOUS_TEST_SHIELD=n` (an n layer reflect shield),
+`MERITOUS_TEST_CIRCUIT=n` (circuit fill rate n, so a bigger circuit),
+`MERITOUS_TEST_CRYSTALS=n` (scatter n crystals around the player),
 `MERITOUS_DEBUG_ZOOM=1` (log world layer resizes while zooming),
 `MERITOUS_TEST_DIST=n` (with `MERITOUS_TEST_ROOM`, only rooms at least n
 rooms from the start), `MERITOUS_GALLERY=n` (draw one of every monster type
