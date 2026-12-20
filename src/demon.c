@@ -2898,3 +2898,81 @@ int FX_CollectGems(float *out, int max)
 	}
 	return n;
 }
+
+/* ------------------------------------------------------------------ */
+/* sensing for the autoplay bot (autoplay.c)                            */
+/* ------------------------------------------------------------------ */
+#include "autoplay.h"
+
+/* bullets and beams in the player's room */
+int AP_GetBullets(APBullet *out, int max)
+{
+	struct bullet *b;
+	int n = 0;
+	for (b = bullet_stack; b != NULL && n < max; b = b->next) {
+		APBullet *o;
+		if (b->delete_me || b->dying) continue;
+		/* bullets of other rooms still hit: keep the ones near the player */
+		if (b->room != player_room && b->img != 2 && PlayerDist(b->x, b->y) > 300) continue;
+		o = &out[n];
+		memset(o, 0, sizeof(*o));
+		o->x = b->x; o->y = b->y;
+		o->invuln = b->invuln;
+		if (b->img == 2) {
+			float fx = b->x, fy = b->y;
+			int k;
+			if (b->t > b->fire_time + b->duration) continue;
+			for (k = 0; k < 400 && !IsSolid(Get((int)fx / 32, (int)fy / 32)); k++) {
+				fx += cosf(b->dir) * 4;
+				fy += sinf(b->dir) * 4;
+			}
+			o->laser = 1;
+			o->ex = fx; o->ey = fy;
+			o->dir = b->dir; o->turn = b->turn; o->dmg = b->shield_damage;
+			o->on_in = b->fire_time - b->t;
+			o->off_in = b->fire_time + b->duration - b->t;
+		} else {
+			o->vx = cosf(b->dir) * b->speed;
+			o->vy = sinf(b->dir) * b->speed;
+		}
+		n++;
+	}
+	return n;
+}
+
+int AP_GetEnemies(APEnemy *out, int max, int room)
+{
+	struct enemy *e;
+	int n = 0;
+	for (e = active_stack; e != NULL && n < max; e = e->next_active) {
+		if (e->delete_me || e->dying || e->room != room) continue;
+		out[n].x = e->x; out[n].y = e->y; out[n].str = e->str;
+		/* it fires when t (counted up first) is a multiple of fire_rate: 0 = next frame */
+		out[n].fire_in = e->fire_rate > 0 ? (e->fire_rate - (e->t + 1) % e->fire_rate) % e->fire_rate : 99;
+		n++;
+	}
+	return n;
+}
+
+int AP_GetGems(int *xy, int max, int room)
+{
+	struct diamond *g;
+	int n = 0;
+	if (room < 0 || room >= 3000) return 0;
+	for (g = room_gems[room]; g != NULL && n < max; g = g->next_in_room) {
+		if (g->delete_me || g->room != room) continue;
+		xy[n * 2] = g->x; xy[n * 2 + 1] = g->y;
+		n++;
+	}
+	return n;
+}
+
+int AP_GemCount(int room)
+{
+	struct diamond *g;
+	int n = 0;
+	if (room < 0 || room >= 3000) return 0;
+	for (g = room_gems[room]; g != NULL; g = g->next_in_room)
+		if (!g->delete_me && g->room == room) n++;
+	return n;
+}

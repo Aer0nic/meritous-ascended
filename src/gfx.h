@@ -61,6 +61,9 @@ typedef struct {
 	int gem_col;     /* psi crystal colour (GFX_GemColour), 0 = original   */
 	int models_off;  /* M3D_* parts left as sprites while 3D models are on */
 	int psi_pull;    /* QoL: charging the circuit pulls in nearby crystals */
+	int autoplay;    /* the autoplay bot is playing (not saved)            */
+	int ap_goal;     /* autoplay goal (AP_GOAL_*) and tactics (AP_*)       */
+	int ap_style;
 } GfxSettings;
 
 extern GfxSettings gfx_cfg;

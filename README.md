@@ -87,6 +87,35 @@ The original game logic, balance and save files are unchanged.
     the field). When you release the circuit, crystals still in the field
     are blown a short way off. It switches itself off once you have the
     Crystal gatherer artifact.
+* **Autoplay** (Options -> Autoplay..., or F10 at any time during play):
+  a bot plays the game for you, and you can take over or hand back
+  whenever you like. It presses the same keys you would and only uses what
+  a player can know: the rooms it has seen, the doors out of them, what is
+  on screen and where the compass points. The status line at the bottom
+  says what it is doing and why.
+  * **Goal**: Finish the game (artifacts, bosses, the seal, home), Explore
+    every room, Buy every upgrade, Defeat every enemy, or Find every
+    artifact (clear the artifact rooms and open the chests). Once a goal
+    is reached it carries on to finish the game.
+  * **Tactics**: *Aggressive* hunts monsters (seek and destroy), pushes
+    deeper sooner and spends on the circuit first; *Balanced* weighs
+    exploring, upgrading and fighting evenly and keeps itself upgraded;
+    *Exploratory* rushes through rooms to treasures and the next goal and
+    fights when it has to, putting more into the shield. All of them buy
+    upgrades, each in its own proportions.
+  * How it plays: it plans with a map of the rooms it knows (shortest
+    routes, checkpoint teleports for long trips) and scores every
+    objective by its goal, its tactics and how far away it is. In a fight
+    it looks half a second ahead at every bullet, beam and monster about
+    to fire, and takes the safest move that still gets somewhere. It
+    keeps the circuit charged, releases it when that kills (or to wipe
+    out bullets it can't dodge), steps out of a room to recover when
+    spent or hurt (monsters only shoot at you in their own room), uses the
+    crystal device, collects the crystals and hearts, opens chests, and
+    only goes as deep as its upgrades and artifacts allow. Before a boss
+    it makes sure it is strong enough.
+  * Goal and tactics are saved (`autoplay_goal`, `autoplay_tactics` in
+    the config); autoplay itself always starts off.
 * **Crystal colour** (Options): psi crystals can be recoloured to make
   them easier to spot: Gold, Emerald, Ruby, Amethyst, Cyan, White or a
   cycling Rainbow. In those colours they glow brightly and light the floor
@@ -167,6 +196,7 @@ The original game logic, balance and save files are unchanged.
 | F6                | Next theme (enhanced only)               |
 | F7                | Toggle ray tracing (enhanced only)       |
 | F8                | Toggle 3D models (enhanced only)         |
+| F10               | Autoplay on / off (during play)          |
 | - / = or wheel    | Zoom the game view out / in (smooth; on the map, zooms the map) |
 | F11 or Alt+Enter  | Toggle fullscreen                        |
 
@@ -240,6 +270,8 @@ To build:
 * `src/fx.c`, `src/fx.h`: particles, light gathering, theme weather, shake,
   shockwaves, teleport animation
 * `src/rando.c`, `src/rando.h`: randomizer mode (adapted from Meritous Gaiden)
+* `src/autoplay.c`, `src/autoplay.h`: the autoplay bot (its view of the
+  monsters, bullets and crystals comes from `AP_*` functions in `demon.c`)
 * `src/input.c`, `src/input.h`: key bindings
 * `src/touch.c`, `src/touch.h`: touch controls, tappable menus, game controllers
 * `src/platform.c`, `src/platform.h`: Android start-up (data unpacking, logcat)
@@ -274,3 +306,14 @@ rewards), `MERITOUS_TEST_SAVEKEY=1` (F9 saves to `MERITOUS_SAVE`),
 rooms from the start), `MERITOUS_GALLERY=n` (draw one of every monster type
 next to the player; n picks their form), and `MERITOUS_PROFILE=1` (print the
 average frame time every 120 frames).
+
+Autoplay can be tested the same way: `MERITOUS_TEST_AUTOPLAY=goal,tactics`
+starts a game with the bot on (goal 0-4 and tactics 0-2 in the order of
+the menu), `MERITOUS_FAST=1` drops the frame delay (about 400 frames a
+second), `MERITOUS_SEED=n` makes the dungeon the same every run, and
+`MERITOUS_AP_LOG=n` prints the bot's progress every n frames, every hit it
+takes and how it spent its time:
+
+    MERITOUS_FAST=1 MERITOUS_SEED=5 MERITOUS_TEST_AUTOPLAY=0,1 MERITOUS_AP_LOG=5000 \
+    MERITOUS_CFG=/tmp/ap.cfg MERITOUS_SAVE=/tmp/ap.sav \
+    MERITOUS_SCRIPT="300:Return:1;302:Return:0;g60000:quit" ./meritous

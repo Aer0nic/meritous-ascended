@@ -30,6 +30,7 @@
 #include <assert.h>
 
 #include "mapgen.h"
+#include "autoplay.h"
 #include "demon.h"
 #include "gamemap.h"
 #include "tiles.h"
@@ -271,7 +272,7 @@ void EndCycle(int n)
 	
 	if (n == 0) n = frame_len;
 
-	if (tick_delta < n) {
+	if (tick_delta < n && !getenv("MERITOUS_FAST")) {
 		SDL_Delay(n-tick_delta);
 	}
 	
@@ -531,6 +532,81 @@ static int MenuMouse(SDL_Event *ev, int x0, int x1, int y0, int row_h, int n, in
 	return ev->type == SDL_MOUSEBUTTONDOWN;
 }
 
+/* Options -> Autoplay: on / off, the goal and the tactics */
+static void AutoplayScreen(SDL_Surface *bg)
+{
+	int n = 4;      /* autoplay, goal, tactics, back */
+	int sel = 0, done = 0, t = 0, i;
+	int bx = 140, bw = 360, row = 16;
+	int bh = 36 + n * row + 84, by = 196;
+	char buf[60];
+	SDL_Event ev;
+
+	while (!done) {
+		int act = 0, left = 0;
+		while (SDL_PollEvent(&ev)) {
+			int mx = 0;
+			if (GFX_HandleEvent(&ev)) continue;
+			if (ev.type == SDL_QUIT) done = 1;
+			if (MenuMouse(&ev, bx - 8, bx + bw + 8, by + 8 - 4, row, n, &sel, &mx)) {
+				act = 1;
+				if ((sel == 1 || sel == 2) && mx < bx + bw - 110) left = 1;
+			}
+			if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+				switch (ev.key.keysym.sym) {
+					case SDLK_UP: case SDLK_w: sel = (sel + n - 1) % n; break;
+					case SDLK_DOWN: case SDLK_s: sel = (sel + 1) % n; break;
+					case SDLK_LEFT: case SDLK_a: if (sel < n - 1) { act = 1; left = 1; } break;
+					case SDLK_RIGHT: case SDLK_d: if (sel < n - 1) act = 1; break;
+					case SDLK_RETURN: case SDLK_SPACE: act = 1; break;
+					case SDLK_ESCAPE: done = 1; break;
+					default: break;
+				}
+			}
+		}
+		if (act) {
+			if (sel == 0) Autoplay_Set(!Autoplay_On());
+			else if (sel == 1) gfx_cfg.ap_goal = (gfx_cfg.ap_goal + (left ? AP_GOAL_COUNT - 1 : 1)) % AP_GOAL_COUNT;
+			else if (sel == 2) gfx_cfg.ap_style = (gfx_cfg.ap_style + (left ? AP_STYLE_COUNT - 1 : 1)) % AP_STYLE_COUNT;
+			else done = 1;
+			GFX_SaveConfig();
+		}
+
+		SDL_BlitSurface(bg, NULL, screen, NULL);
+		for (i = 0; i < 12; i++)
+			DrawRect(bx - 20 + i, by - 30 + i, bw + 40 - i*2, bh - i*2, 12 + i * 3);
+		draw_text(bx + (bw - 8*8)/2, by - 18, "AUTOPLAY", 255);
+		for (i = 0; i < n; i++) {
+			int y = by + 8 + i * row;
+			int col = i == sel ? 255 : 170;
+			static const char *labels[] = { "Autoplay", "Goal", "Tactics", "Back" };
+			draw_text(bx + 24, y, (char *)labels[i], col);
+			buf[0] = 0;
+			if (i == 0) sprintf(buf, "%s", Autoplay_On() ? "<   On   >" : "<  Off   >");
+			if (i == 1) sprintf(buf, "< %s >", ap_goal_names[gfx_cfg.ap_goal]);
+			if (i == 2) sprintf(buf, "< %s >", ap_style_names[gfx_cfg.ap_style]);
+			if (buf[0]) draw_text(bx + bw - 16 - strlen(buf)*8, y, buf, col);
+			if (i == sel) draw_text(bx + 8, y, ">", 205 + sin((float)t / 5.0)*40);
+		}
+		{
+			const char *h1 = "", *h2 = "";
+			int hy = by + 8 + n * row + 12;
+			if (sel == 0) { h1 = "The bot plays for you. Press F10"; h2 = "at any time to take over or hand back"; }
+			if (sel == 1) { h1 = ap_goal_help[gfx_cfg.ap_goal]; h2 = "then it goes on to finish the game"; }
+			if (sel == 2) { h1 = ap_style_help[gfx_cfg.ap_style][0]; h2 = ap_style_help[gfx_cfg.ap_style][1]; }
+			draw_text(bx + (bw - strlen(h1)*8)/2, hy, (char *)h1, 160);
+			draw_text(bx + (bw - strlen(h2)*8)/2, hy + 12, (char *)h2, 160);
+			draw_text(bx + (bw - 38*8)/2, hy + 32, "Every style buys upgrades, in its way", 110);
+		}
+		FX_TitleUpdate();
+		FX_SubmitTitle();
+		VideoUpdate();
+		EndCycle(20);
+		t++;
+	}
+	ClearInput();
+}
+
 /* Options -> Quality of life */
 static void QoLScreen(SDL_Surface *bg)
 {
@@ -695,10 +771,11 @@ void OptionsScreen(SDL_Surface *bg)
 	char buf[80];
 	/* option numbers (ids): 0 music, 1 sound, 2 graphics, 3 effects,
 	   4 widescreen, 5 fullscreen, 6 scanlines, 7 vsync, 8 controls, 9 back,
-	   10 theme, 11 ray tracing, 12 3D models, 13 crystal colour, 14 QoL */
-	char *labels[15] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
-		"Theme", "Ray tracing", "3D models", "Crystal colour", "Quality of life..."};
-	char *help[15] = {
+	   10 theme, 11 ray tracing, 12 3D models, 13 crystal colour, 14 QoL,
+	   15 autoplay */
+	char *labels[16] = {"Music volume", "Sound volume", "Graphics", "Effects", "Widescreen", "Fullscreen", "Scanlines", "V-Sync", "Controls...", "Back",
+		"Theme", "Ray tracing", "3D models", "Crystal colour", "Quality of life...", "Autoplay..."};
+	char *help[16] = {
 		"Left / right to adjust",
 		"Left / right to adjust",
 		"Enhanced: dynamic lights, soft shadows, bloom",
@@ -713,10 +790,11 @@ void OptionsScreen(SDL_Surface *bg)
 		"Ray traced bounce light and reflections",
 		"Enter: choose which things are 3D",
 		"Make psi crystals easier to spot",
-		"Gameplay helpers such as Psi Pull"
+		"Gameplay helpers such as Psi Pull",
+		"Let the bot play (F10 toggles it)"
 	};
-	static const int order[15] = { 0, 1, 2, 10, 11, 12, 13, 14, 3, 4, 5, 6, 7, 8, 9 };
-	int ids[15];          /* rows shown -> option number above */
+	static const int order[16] = { 0, 1, 2, 10, 11, 12, 13, 14, 15, 3, 4, 5, 6, 7, 8, 9 };
+	int ids[16];          /* rows shown -> option number above */
 	SDL_Event ev;
 	int i, val;
 	/* layout: normal, or double size text with tall rows on phones */
@@ -726,7 +804,7 @@ void OptionsScreen(SDL_Surface *bg)
 	int bx, by, bh;
 	int bar_x = 0, bar_w = 12 * 8 * ts;
 
-	for (i = 0; i < 15; i++) {
+	for (i = 0; i < 16; i++) {
 #ifdef __ANDROID__
 		if (order[i] == 5) continue;      /* always full screen on a phone */
 		if (order[i] >= 10) continue;     /* PC only for now */
@@ -816,6 +894,9 @@ void OptionsScreen(SDL_Surface *bg)
 					break;
 				case 14:
 					if (activate) { ClearInput(); QoLScreen(bg); }
+					break;
+				case 15:
+					if (activate) { ClearInput(); AutoplayScreen(bg); }
 					break;
 				case 13:
 					if (left) gfx_cfg.gem_col = (gfx_cfg.gem_col + GEM_COLOURS - 1) % GEM_COLOURS;
@@ -1018,6 +1099,8 @@ int main(int argc, char **argv)
 		exit(1);
 	}
 	srand(time(NULL));
+	/* test hook: the same dungeon every run */
+	if (getenv("MERITOUS_SEED")) srand(atoi(getenv("MERITOUS_SEED")));
 	if (RECORDING) {
 		record_file = fopen(record_filename, "wb");
 		stime = time(NULL);
@@ -1509,6 +1592,16 @@ int DungeonPlay(char *fname)
 		}
 	}
 
+	/* the bot forgets the last game; MERITOUS_TEST_AUTOPLAY=goal,tactics
+	   turns it on (test hook) */
+	Autoplay_Reset();
+	if (getenv("MERITOUS_TEST_AUTOPLAY")) {
+		int g = 0, s = 1;
+		sscanf(getenv("MERITOUS_TEST_AUTOPLAY"), "%d,%d", &g, &s);
+		gfx_cfg.ap_goal = g; gfx_cfg.ap_style = s;
+		Autoplay_Set(1);
+	} else if (gfx_cfg.autoplay) Autoplay_Set(1);
+
 	max_dist = 0;
 	for (i = 0; i < 3000; i++) {
 		if (rooms[i].s_dist > max_dist) {
@@ -1839,6 +1932,7 @@ int DungeonPlay(char *fname)
 		
 		DrawCircuit();
 		DrawArtifacts();
+		Autoplay_DrawHUD();
 		
 		SpecialTile((player_x+PLAYERW/2)/32, (player_y+PLAYERH/2)/32);
 
@@ -1952,6 +2046,7 @@ int DungeonPlay(char *fname)
 			else if (menu_tap == 3 && game_paused && !map_enabled && !voluntary_exit) game_paused = 0;
 			menu_tap = -1;
 		}
+		Autoplay_Frame();
 		if (map_enabled) {
 			game_paused = 1;
 		}
@@ -2136,6 +2231,11 @@ void HandleEvents()
 					voluntary_exit ^= 1;
 					game_paused = voluntary_exit;
 				}
+			} else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F10) {
+				/* autoplay on / off at any time */
+				Autoplay_Set(!Autoplay_On());
+				GFX_Toast(Autoplay_On() ? "Autoplay: on (F10 to take over)" : "Autoplay: off");
+				CancelVoluntaryExit();
 			} else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F9 && getenv("MERITOUS_TEST_SAVEKEY") && getenv("MERITOUS_SAVE")) {
 				/* test hook: save to the MERITOUS_SAVE file */
 				DoSaveGame();

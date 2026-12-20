@@ -47,7 +47,8 @@ OBJS = 	src/levelblit.o \
 		src/platform.o \
 		src/theme.o \
 		src/models.o \
-		src/anim.o
+		src/anim.o \
+		src/autoplay.o
 
 HEADERS = $(wildcard src/*.h) $(wildcard src/*.inl)
 

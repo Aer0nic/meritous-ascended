@@ -63,7 +63,7 @@ static float zoom_cur = 1.0f, zoom_tgt = 1.0f;
 static int zoom_dir = 0;          /* held - / = key: -1 out, +1 in */
 static int zoom_ok = 0;           /* zoom only during gameplay with GL */
 SDL_Surface *screen = NULL;
-GfxSettings gfx_cfg = { 1, 1, 0, 0, 1, 0, 8, 8, 0, 0, 0 };
+GfxSettings gfx_cfg = { 1, 1, 0, 0, 1, 0, 8, 8, 0, 0, 0, .ap_style = 1 };
 int gfx_has_gl = 0;
 
 /* ------------------------------------------------------------------ */
@@ -1486,6 +1486,8 @@ void GFX_LoadConfig()
 		else if (!strcmp(key, "models_3d_parts")) gfx_cfg.models_off = ~val & 127;
 		else if (!strcmp(key, "models_3d_off")) gfx_cfg.models_off = val & M3D_ALL;
 		else if (!strcmp(key, "psi_pull")) gfx_cfg.psi_pull = val ? 1 : 0;
+		else if (!strcmp(key, "autoplay_goal")) gfx_cfg.ap_goal = (val >= 0 && val < 5) ? val : 0;
+		else if (!strcmp(key, "autoplay_tactics")) gfx_cfg.ap_style = (val >= 0 && val < 3) ? val : 1;
 		else if (!strcmp(key, "crystal_colour")) gfx_cfg.gem_col = (val >= 0 && val < GEM_COLOURS) ? val : 0;
 	}
 	if (gfx_cfg.theme < 0 || gfx_cfg.theme >= THEME_COUNT) gfx_cfg.theme = 0;
@@ -1515,6 +1517,8 @@ void GFX_SaveConfig()
 	fprintf(f, "crystal_colour = %d\n", gfx_cfg.gem_col);
 	fprintf(f, "models_3d_off = %d\n", gfx_cfg.models_off & M3D_ALL);
 	fprintf(f, "psi_pull = %d\n", gfx_cfg.psi_pull);
+	fprintf(f, "autoplay_goal = %d\n", gfx_cfg.ap_goal);
+	fprintf(f, "autoplay_tactics = %d\n", gfx_cfg.ap_style);
 	Input_WriteCfg(f);
 	fclose(f);
 }
@@ -1640,6 +1644,10 @@ void GFX_Init(int force_fullscreen)
 	if (getenv("MERITOUS_SCRIPT")) {
 		test_mode = 1;
 		ScriptParse(getenv("MERITOUS_SCRIPT"));
+		if (getenv("MERITOUS_DEBUG_SCRIPT")) {
+			int i;
+			for (i = 0; i < n_script; i++) fprintf(stderr, "ev %d: %s%d %s %d\n", i, script[i].rel ? "g" : "", script[i].frame, script[i].what, script[i].arg);
+		}
 		wflags |= SDL_WINDOW_HIDDEN;
 		wflags &= ~SDL_WINDOW_FULLSCREEN_DESKTOP;
 		gfx_cfg.fullscreen = 0;
@@ -2519,6 +2527,7 @@ void GFX_Present()
 		for (i = 0; i < n_script; i++) {
 			SDL_Event ev;
 			if (ScriptFrame(&script[i]) != (int)frame_counter) continue;
+			if (getenv("MERITOUS_DEBUG_SCRIPT")) fprintf(stderr, "script: frame %u %s %d\n", frame_counter, script[i].what, script[i].arg);
 			if (!strcmp(script[i].what, "shot")) continue;
 			if (!strcmp(script[i].what, "quit")) {
 				exit(0);
