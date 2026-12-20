@@ -38,8 +38,8 @@ android {
         applicationId 'meritous.modern'
         minSdk 21
         targetSdk 36
-        versionCode 1
-        versionName '1.2-modern'
+        versionCode 2
+        versionName '1.1'
         externalNativeBuild {
             ndkBuild {
                 arguments 'APP_PLATFORM=android-21', '-j8'
